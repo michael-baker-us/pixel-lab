@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#204c39" />
+    <title>Willowbrook</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas
+      id="game"
+      aria-label="Willowbrook village. Use the D-pad, WASD or arrows. Space or J swings the sword. Hold B or Shift to run."
+    ></canvas>
+    <header>
+      <div class="stats panel" aria-label="Traveler">
+        <span id="hearts" role="img"></span><span id="gem"></span><span id="count">00</span>
+      </div>
+      <nav>
+        <button class="panel" id="map" title="Village map (M)" aria-label="Village map"></button>
+        <button class="panel" id="settings" title="Settings (Esc)" aria-label="Settings"></button>
+      </nav>
+    </header>
+    <span class="panel" id="modeName" role="status"></span>
+    <aside class="panel" id="tips">
+      <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Walk <i></i>
+      <kbd>Space</kbd> Sword <i></i><kbd>Shift</kbd> Run <i></i><kbd>V</kbd>
+      <span id="walkStyle">Free walk</span>
+    </aside>
+    <div id="touch">
+      <div id="pad" aria-label="Directional pad">
+        <span data-dir="north">▲</span><span data-dir="east">▶</span> <span data-dir="south">▼</span
+        ><span data-dir="west">◀</span>
+      </div>
+      <button id="strike" aria-label="Swing sword"></button>
+      <button id="runKey" aria-label="Hold to run">B</button>
+    </div>
+    <dialog class="panel" id="menu">
+      <button class="close" aria-label="Close">×</button>
+      <section id="guide">
+        <h1>Willowbrook</h1>
+        <div class="chart"><span id="pin"></span></div>
+        <p>The red marker shows your location.</p>
+      </section>
+      <section id="options">
+        <h1>Settings</h1>
+        <label
+          >Movement<select id="controls">
+            <option value="free">Free walk</option>
+            <option value="grid">Grid walk</option>
+            <option value="four">Four-way</option>
+          </select></label
+        >
+        <label
+          >Palette<select id="palette">
+            <option value="color">Pocket color</option>
+            <option value="mono">Four tones</option>
+          </select></label
+        >
+        <label
+          >Camera
+          <select id="zoom">
+            <option value=".8">Wide</option>
+            <option value="1" selected>Handheld</option>
+            <option value="1.35">Close</option>
+          </select></label
+        >
+        <label>Always run <input id="run" type="checkbox" /></label>
+        <label>Keep control tips visible <input id="show" type="checkbox" /></label>
+        <p>
+          Grid walk turns at tile edges. Free walk allows diagonals. Four-way turns immediately. Press V
+          to switch.
+        </p>
+        <p>
+          Use WASD, arrows or the D-pad. Space or J swings the sword. Hold B or Shift to run. M opens the
+          map.
+        </p>
+        <button id="home">Restart at crossroads</button>
+      </section>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
