@@ -10,7 +10,7 @@
   <body>
     <canvas
       id="game"
-      aria-label="Willowbrook village. Use the D-pad, WASD or arrows. Space or J swings the sword. Hold B or Shift to run."
+      aria-label="Willowbrook village. Use the D-pad, WASD or arrows. Tap Space or J to slash. Hold until the sword flashes and release to spin. Hold B or Shift to run."
     ></canvas>
     <header>
       <div class="stats panel" aria-label="Traveler">
@@ -32,7 +32,7 @@
         <span data-dir="north">▲</span><span data-dir="east">▶</span> <span data-dir="south">▼</span
         ><span data-dir="west">◀</span>
       </div>
-      <button id="strike" aria-label="Swing sword"></button>
+      <button id="strike" aria-label="Slash, or hold and release to spin"></button>
       <button id="runKey" aria-label="Hold to run">B</button>
     </div>
     <dialog class="panel" id="menu">
@@ -72,8 +72,8 @@
           to switch.
         </p>
         <p>
-          Use WASD, arrows or the D-pad. Space or J swings the sword. Hold B or Shift to run. M opens the
-          map.
+          Tap Space or J to slash. Hold until the blade flashes, then release to spin. Face a wisp with
+          your sword put away to block. Hold B or Shift to run. M opens the map.
         </p>
         <button id="home">Restart at crossroads</button>
       </section>

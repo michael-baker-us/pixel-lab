@@ -1,14 +1,8 @@
 import { directions, openGround, tile, type Facing, type Point, type Occupant } from './world.ts'
 
-export const swingDuration = 0.3
-export const reach = 25
-export const swingStart = -0.98
-export const swingEnd = 1.12
-export function sweep(seconds: number) {
-  return swingStart + (swingEnd - swingStart) * Math.min(1, seconds / 0.19)
-}
-export type Swing = { time: number; heading: number; facing: Facing }
-export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup'
+import { reach, slashDuration, spinDuration, swordPose, type Swing } from './sword.ts'
+
+export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup' | 'guard' | 'charge' | 'spin'
 type Particle = Point & { vx: number; vy: number; age: number; kind: 'leaf' | 'spark' | 'star' }
 type Patch = Point & { timer: number }
 const nests = [
@@ -40,12 +34,12 @@ const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 function clear(p: Point) {
   return openGround(Math.round(p.x / tile) * tile, Math.round(p.y / tile) * tile)
 }
-function inArc(origin: Point, target: Point, heading: number, lo: number, hi: number) {
+function inArc(origin: Point, target: Point, heading: number, halfAngle: number) {
   const r = distance(origin, target)
   if (r > reach + 3) return false
   const a = Math.atan2(target.y - origin.y, target.x - origin.x) - heading
   const angle = Math.atan2(Math.sin(a), Math.cos(a))
-  if (r > 6 && (angle < lo - 0.26 || angle > hi + 0.26)) return false
+  if (r > 6 && Math.abs(angle) > halfAngle + 0.28) return false
   for (let i = 4; i < r; i += 4) {
     if (
       !clear({
@@ -76,12 +70,13 @@ export class Adventure {
   health = 3
   gems = 0
   invulnerable = 0
+  guarding = 0
   enemies = creatures()
   patches: Patch[] = []
   drops: (Point & { age: number })[] = []
   particles: Particle[] = []
   private held = new Set<string>()
-  private queued = 0
+  private queued = false
   private struck = new Set<Point>()
   private cue: (sound: Cue) => void
   constructor(cue: (sound: Cue) => void = () => {}) {
@@ -94,21 +89,23 @@ export class Adventure {
         }
   }
   press(key: string) {
+    if (!this.held.size && this.swing?.kind !== 'charge') this.queued = true
     this.held.add(key)
-    this.queued = 0.13
   }
   release(key: string) {
     this.held.delete(key)
   }
   clear() {
     this.held.clear()
-    this.queued = 0
+    if (this.swing?.kind === 'charge') this.swing = undefined
+    this.queued = false
   }
   reset() {
     this.clear()
     this.swing = undefined
     this.health = 3
     this.invulnerable = 0
+    this.guarding = 0
     this.enemies = creatures()
     this.particles = []
     this.drops = []
@@ -131,7 +128,9 @@ export class Adventure {
     }
   }
   private strike(s: Swing, dt: number, player: Point) {
-    const hits = (p: Point) => inArc(player, p, s.heading, sweep(s.time), sweep(s.time + dt))
+    const start = swordPose(s).angle
+    const end = swordPose({ ...s, time: s.time + dt }).angle
+    const hits = (p: Point) => inArc(player, p, (start + end) / 2, Math.abs(end - start) / 2)
     let chopped = false
     for (const [i, p] of this.patches.entries()) {
       if (p.timer || !hits(p)) continue
@@ -159,6 +158,48 @@ export class Adventure {
     }
   }
 
+  private advanceSword(dt: number, player: Point, facing: Facing, aim: Point) {
+    if (!this.swing && this.queued) {
+      this.swing = { kind: 'slash', time: 0, heading: Math.atan2(aim.y, aim.x), facing }
+      this.queued = false
+      this.struck.clear()
+      this.cue('swing')
+    }
+    const s = this.swing
+    if (!s) return
+    if (s.kind === 'charge') {
+      if (this.held.size) {
+        const ready = swordPose(s).charged
+        s.time += dt
+        if (!ready && swordPose(s).charged) this.cue('charge')
+        return
+      }
+      if (!swordPose(s).charged) {
+        this.swing = undefined
+        return
+      }
+      this.struck.clear()
+      s.kind = 'spin'
+      s.time = 0
+      this.cue('spin')
+    }
+    const spin = s.kind === 'spin'
+    // Substeps keep the swept area identical even on a slow display.
+    const activeUntil = (spin ? 17 : 10) / 60
+    for (let remaining = dt; remaining > 1e-8;) {
+      const step = Math.min(1 / 60, remaining)
+      if (s.time >= 1 / 60 - 1e-8 && s.time < activeUntil - 1e-8) this.strike(s, step, player)
+      s.time += step
+      remaining -= step
+    }
+    if (!spin && this.held.size && !this.queued && s.time >= 10 / 60 - 1e-8) {
+      s.kind = 'charge'
+      s.time = 0
+    } else if (s.time >= (spin ? spinDuration : slashDuration) - 1e-8) {
+      this.swing = undefined
+    }
+  }
+
   advance(
     dt: number,
     player: Point,
@@ -167,18 +208,8 @@ export class Adventure {
     residents: Occupant[] = [],
   ) {
     this.invulnerable = Math.max(0, this.invulnerable - dt)
-    if (!this.swing && (this.queued > 0 || this.held.size)) {
-      this.swing = { time: 0, heading: Math.atan2(aim.y, aim.x), facing }
-      this.queued = 0
-      this.struck.clear()
-      this.cue('swing')
-    }
-    this.queued = Math.max(0, this.queued - dt)
-    if (this.swing) {
-      if (this.swing.time < 0.2) this.strike(this.swing, dt, player)
-      this.swing.time += dt
-      if (this.swing.time >= swingDuration - 1e-8) this.swing = undefined
-    }
+    this.guarding = Math.max(0, this.guarding - dt)
+    this.advanceSword(dt, player, facing, aim)
     for (const p of this.patches) p.timer = Math.max(0, p.timer - dt)
     this.particles = this.particles.filter((p) => {
       p.x += p.vx * dt
@@ -228,14 +259,21 @@ export class Adventure {
         e.y = dest.y
       }
       if (!e.hurt && !this.invulnerable && distance(e, player) < 10) {
-        this.health--
-        this.invulnerable = 1.35
-        e.hurt = 0.19
         const a = Math.atan2(e.y - player.y, e.x - player.x)
+        const front = Math.cos(a - Math.atan2(aim.y, aim.x))
+        if (!this.swing && front >= 0.64) {
+          this.guarding = 0.14
+          this.burst(e, 'star')
+          this.cue('guard')
+        } else {
+          this.health--
+          this.invulnerable = 1.35
+          this.burst(player, 'spark')
+          this.cue('hurt')
+        }
+        e.hurt = 0.19
         e.dx = 88 * Math.cos(a)
         e.dy = 88 * Math.sin(a)
-        this.burst(player, 'spark')
-        this.cue('hurt')
       }
     }
   }

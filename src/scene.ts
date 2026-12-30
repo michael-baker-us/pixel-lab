@@ -193,14 +193,23 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       const affection =
         style === 6 && resident.near && resident.greeting < 1.25 ? Math.floor(resident.greeting * 8) : -1
       const swing = style === 0 ? adventure.swing : undefined
-      const key = [facing, activity, frame, eyes, glance, affection, swing?.heading, swing?.time].join(
-        '-',
-      )
+      const key = [
+        facing,
+        activity,
+        frame,
+        eyes,
+        glance,
+        affection,
+        swing?.heading,
+        swing?.time,
+        swing?.kind,
+        style === 0 && adventure.guarding > 0,
+      ].join('-')
       if (key !== actor.last) {
         art.ctx.clearRect(-32, -54, 64, 80)
         art.ctx.save()
         if (style === 6) bun(art, pose, i - people.length)
-        else if (style === 0) ranger(art, pose, swing)
+        else if (style === 0) ranger(art, pose, swing, adventure.guarding > 0)
         else person(art, style, pose)
         art.ctx.restore()
         if (affection >= 0) heart(art, affection)

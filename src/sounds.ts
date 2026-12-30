@@ -11,7 +11,10 @@ export function sound(cue: Cue) {
   const ctx = context
   if (!ctx || ctx.state !== 'running') return
   const [length, start, end, level] = {
-    swing: [0.15, 800, 4300, 0.12],
+    swing: [0.125, 4300, 750, 0.17],
+    guard: [0.095, 5200, 2100, 0.27],
+    charge: [0.17, 1350, 6700, 0.1],
+    spin: [0.29, 5300, 580, 0.24],
     chop: [0.1, 5100, 900, 0.09],
     hit: [0.13, 2200, 170, 0.3],
     hurt: [0.22, 850, 120, 0.27],
@@ -28,7 +31,7 @@ export function sound(cue: Cue) {
   filter.type = 'bandpass'
   filter.frequency.setValueAtTime(start, now)
   filter.frequency.exponentialRampToValueAtTime(end, now + length)
-  filter.Q.value = cue === 'pickup' ? 12 : 1
+  filter.Q.value = cue === 'pickup' || cue === 'guard' || cue === 'charge' ? 12 : 1
   gain.gain.setValueAtTime(0.0001, now)
   gain.gain.linearRampToValueAtTime(level, now + 0.02)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + length)

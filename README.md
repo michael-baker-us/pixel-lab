@@ -10,16 +10,16 @@ A top-down woodland adventure in one small village. Explore the sun gate, three 
 
 Open `dist/index.html` directly in a browser after building. It includes the artwork, font, renderer and their license notices, and works offline.
 
-Press Space at the crossroads to slash the wisp directly below the traveler. Move down to pick up the amber, then turn east to cut grass. Hold the attack button to keep swinging. Free walk lets you aim diagonally, and each swing keeps its initial direction as you move.
+Press Space at the crossroads to slash the wisp directly below the traveler. Move down to pick up the amber, then turn east to cut grass. Tap to slash and return to your shield. Hold until the sword flashes gold and release for a spin attack. Free walk lets you aim diagonally. You can move during a swing without changing its direction.
 
-Purple wisps take one hit. Red wisps take two. Contact costs one heart and grants brief protection. Collecting every third piece of amber restores one heart, up to three. Losing all hearts restarts the field and resets your count. Grass grows back after ten seconds. Wisps return after twelve seconds once you have moved away.
+Purple wisps take one hit. Red wisps take two. Face an incoming wisp with your sword put away to automatically block and repel it. Hits from the side or behind, or while your guard is down, cost one heart and grant brief protection. Collecting every third piece of amber restores one heart, up to three. Losing all hearts restarts the field and resets your count. Grass grows back after ten seconds. Wisps return after twelve seconds once you have moved away.
 
 Villagers and pets are safe from attacks. Try walking up to the sprout-eared creature by the owl statue, then pause beside the florist at the bridge. Villagers turn toward you, wave and wait until you walk away to continue their routines. Face a villager during a greeting to wave back. Greetings never change your facing direction.
 
 | Control | Action |
 | --- | --- |
 | WASD, arrow keys or touch D-pad | Walk and aim. Free walk supports eight directions. |
-| Space, J, X or the touch sword button | Swing the sword. Hold for repeated swings. |
+| Space, J, X or the touch sword button | Tap to slash. Hold for a golden flash, then release to spin. |
 | V or Settings → Movement | Cycle through Free walk, Grid walk and Four-way. |
 | Settings → Palette | Choose Pocket color or Four tones |
 | B or Shift | Hold while moving to run at double speed |
@@ -56,7 +56,7 @@ The prototype follows the [Phaser Vite TypeScript template](https://github.com/p
 
 Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and `npm run dev` to start Vite. Run `npm run build` for type checking and the single-file build.
 
-- `src/adventure.ts` controls swing timing, collision arcs, damage, pickups and respawns. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after the first sword input.
+- `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after the first sword input.
 - `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery and residents. Grid walk checks a whole tile before stepping.
 - `src/world.ts` defines roads, landmarks, and collision cells. Each tile spans 16 source pixels. Road points use tile coordinates. Bridge, cottage and garden positions use source pixels. The crossroads are at (0, 0). Positive Y points south. Prop positions mark their feet.
 - `src/art/` contains original sprite drawings, ground decoration and path layout. Seeded variation keeps the scenery stable across reloads. The ground renderer and route tests both read the road definitions in `world.ts`.
