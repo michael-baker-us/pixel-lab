@@ -1,4 +1,4 @@
-import { ladderX, poolRocks, vines } from '../world.ts'
+import { ladderX, poolRocks, vineRoute } from '../world.ts'
 import { Art, random } from './pixel.ts'
 import { C } from './palette.ts'
 import { flower, stone } from './grove.ts'
@@ -36,23 +36,45 @@ export function outdoors(p: Art) {
     }
   }
 
-  // Layered sandstone with a mossy lip and two traversable routes.
-  p.rect(-296, 264, 256, 68, C.g)
-  p.rect(-296, 264, 256, 64, C.h)
-  for (let j = 0; j < 4; j++)
+  // Broken strata, overhangs and shaded seams give the cliff some depth.
+  p.rect(-296, 264, 256, 69, C.g)
+  p.rect(-296, 264, 256, 65, C.h)
+  const rock = random(218)
+  for (let j = 0; j < 4; j++) {
     for (let i = 0; i < 16; i++) {
-      const x = i * 16 - 296,
-        y = 264 + j * 16
-      const tint = rand() < 0.55 ? C.b : C.t
-      p.rect(x + 1, y, 15, 15, C.b)
-      p.rect(x + 1, y, 14, 3, C.t)
-      p.rect(x + 2, y + 1, 11, 1, C.f)
-      p.rect(x + 2, y + 3, 11, 8, tint)
-      p.rect(x + 1, y + 13, 13, 2, C.h)
-      if (rand() < 0.34) p.stamp(x + 7, y + 6, ['...b..', '..hh..', '.hh...', '.h..bb', 'h...b.'], C)
-      else p.stamp(x + 3, y + 6, ['....t..', '...bb..', 'b.b....'], C)
-      if (rand() < 0.35) p.stamp(x + 2, y + 3, ['.ttt..', 'tfftt.', 'tbbt..', '.hh...'], C)
+      const x = i * 16 - 296
+      const y = 264 + j * 16
+      const light = rand() > 0.55
+      const crack = rand() < 0.34
+      const ledge = rand() < 0.35
+      const edge = Math.floor(rock() * 5)
+      p.rect(x, y, 16, 15, C.b)
+      p.rect(x, y + 11, 16, 4, C.h)
+      p.rect(x + edge, y + 9, 9, 4, C.b)
+      p.rect(x, y + 3, 16, 2, C.t)
+      if (light) p.rect(x + edge, y + 4, 9, 5, C.t)
+      if (crack) p.stamp(x + 4, y + 4, ['......h.', '.....hh.', '...hhh..', '..hht...', '..hb....', '.hh.....', '.h......', 'h.......'], C)
+      else p.stamp(x + edge, y + 6, ['..tt...t...', '.......bbt.', '.bb........'], C)
+      if (ledge) p.stamp(x + 1, y + 9, ['..tttttt....', '.tffffttttt.', 'tttttttttttb', 'bbbbbbbbb...', '..hhhhhhh...'], C)
     }
+    // Stagger the larger slabs across the tile seams.
+    for (let x = -296; x < -40;) {
+      const width = Math.min(-40 - x, 13 + Math.floor(rock() * 24))
+      const y = 262 + j * 16 + Math.floor(rock() * 5)
+      if (width >= 6) {
+        p.rect(x, y, width, 4, C.h)
+        p.rect(x + 1, y + 2, width - 2, 4, C.t)
+        p.rect(x + 3, y + 1, width - 6, 2, C.t)
+        p.rect(x + 3, y + 2, Math.floor(width / 2), 1, C.f)
+        p.stamp(x, y + 4, ['hb..', 'hhb.', '.hb.', '.hh.', '..h.'], C)
+      }
+      x += width
+    }
+  }
+  for (let x = -294; x < -45; x += 5 + Math.floor(rock() * 9)) {
+    const y = 325 + Math.floor(rock() * 5)
+    p.stamp(x, y, ['.gg..g.', 'glg.glg', 'gllglgg', '.ggggg.', '..ddd..'], C)
+  }
   for (let x = -296; x < -40; x += 8) {
     const h = 2 + Math.floor(rand() * 5)
     p.rect(x, 260, 8, h + 6, C.g)
@@ -83,33 +105,65 @@ export function outdoors(p: Art) {
     p.rect(x, 262, 2, h, C.g)
     for (let y = 264; y < 260 + h; y += 5) p.stamp(x - 2, y, ['gl..lg', 'lg..gl', '.gggg.', '..dg..'], C)
   }
-  for (const x of [ladderX - 7, ladderX + 7]) {
-    p.rect(x - 2, 254, 5, 76, C.k)
-    p.rect(x - 1, 255, 3, 73, C.b)
-    p.rect(x - 1, 255, 1, 73, C.y)
+  // Rails bracket the climber's hands. The center of each rung is 258 + 8n.
+  p.rect(ladderX - 10, 267, 21, 62, C.h)
+  for (let y = 258; y <= 330; y += 8) {
+    p.rect(ladderX - 8, y - 2, 17, 5, C.k)
+    p.rect(ladderX - 7, y - 1, 15, 3, C.t)
+    p.rect(ladderX - 7, y - 1, 15, 1, C.f)
+    p.rect(ladderX - 6, y + 1, 13, 1, C.b)
+    p.rect(ladderX + (y % 16 === 2 ? -4 : 2), y, 3, 1, C.b)
   }
-  for (let y = 257; y < 329; y += 8) {
-    p.rect(ladderX - 8, y, 17, 5, C.k)
-    p.rect(ladderX - 7, y + 1, 15, 3, C.t)
-    p.rect(ladderX - 7, y + 1, 15, 1, C.w)
-    for (const d of [-6, 6]) p.rect(ladderX + d, y + 2, 1, 1, C.h)
+  for (const x of [ladderX - 8, ladderX + 8]) {
+    p.rect(x - 2, 253, 5, 80, C.k)
+    p.rect(x - 1, 254, 3, 78, C.b)
+    p.rect(x - 1, 254, 1, 78, C.y)
+    for (let y = 258; y <= 330; y += 8) {
+      p.rect(x - 1, y, 3, 1, C.h)
+      if (y % 24 === 18) p.stamp(x - 2, y - 2, ['kkkkk', 'tyfft', 'tffyt', 'tfyyt', 'khhhk'], C)
+    }
   }
 
-  for (const { x, y } of vines) {
-    for (let j = 0; j < 5; j++) {
-      const u = x + (j - 2) * 3
-      p.line(u, y - 8, u, y + 7, C.d, 2)
-      p.line(u + 1, y - 8, u + 1, y + 7, C.g)
+  // A pair of woody stems winds through the leaves and bridges the two corners.
+  const [, right, left] = vineRoute
+  function ivy(x: number, y: number, d: number) {
+    p.stamp(x - 4, y - 3, [
+      '..ddddd..',
+      '.dglvpld.',
+      'dglvvllgd',
+      'dglvllggd',
+      '.dgllggd.',
+      '..dgggd..',
+      '...ddd...',
+    ], d === 1 ? C : { ...C, p: C.v, v: C.l, l: C.g })
+  }
+  for (const d of [-1, 1]) {
+    const y = right.y - 6 + d * 7
+    for (const size of [6, 4, 2]) {
+      const c = size === 6 ? C.d : size === 4 ? C.g : C.l
+      const n = size / 2
+      p.rect(left.x + d * 6 - n, 257, size, y - 257 + n, c)
+      p.rect(left.x - 6 - n, y - n, right.x - left.x + 12 + size, size, c)
+      p.rect(right.x + d * 6 - n, y - n, size, 330 - y + n, c)
     }
-    for (let j = -8; j <= 4; j += 5)
-      for (const d of [-7, 0]) {
-        p.stamp(
-          x + d,
-          y + j,
-          ['.dggggd.', 'dglvvlgd', 'dvlglggd', '.glgggd.', '..dggd..', '...dd...'],
-          C,
-        )
+  }
+  for (const [x, start, end] of [[left.x, 255, 306], [right.x, 289, 330]]) {
+    for (let y = start; y < end; y += 8) {
+      p.rect(x - 6, y + 2, 12, 3, C.d)
+      p.rect(x - 5, y + 2, 10, 1, C.l)
+      for (const d of [-1, 1]) {
+        ivy(x + d * 8, y + d, -1)
+        ivy(x + d * 5, y + 3 + d, 1)
       }
+    }
+  }
+  for (let x = left.x + 9; x < right.x - 5; x += 7) {
+    ivy(x, right.y - 12, 1)
+    ivy(x - 1, right.y + 2, -1)
+    ivy(x, right.y, 1)
+  }
+  for (const [x, y] of [[-137, 261], [-120, 279], [-136, 303], [-105, 295], [-88, 314], [-101, 327]]) {
+    p.stamp(x - 2, y - 2, ['..r..', '.raw.', 'rwyar', '.aar.', '..r..'], C)
   }
   for (const x of [ladderX - 23, ladderX + 23, -128 + 18]) {
     p.rect(x - 1, 231, 3, 23, C.h)

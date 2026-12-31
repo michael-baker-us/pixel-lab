@@ -1,6 +1,7 @@
 import {
   outdoorActivity,
   ladderX,
+  vineRoute,
   rings,
   directions,
   openGround,
@@ -379,9 +380,17 @@ export class Practice {
     if (this.remaining) return this.message
     const zone = stationAt(player)
     if (zone === 11) {
+      if (outdoorActivity(player) === 'climb') {
+        if (player.x === ladderX) return 'Ladder · Up or down'
+        const [, right, left] = vineRoute
+        if (Math.abs(player.y - right.y) <= 6) {
+          if (player.x >= right.x - 5) return 'Vines · Left or down'
+          if (player.x <= left.x + 5) return 'Vines · Up or right'
+          return 'Vines · Left or right'
+        }
+        return 'Vines · Up or down'
+      }
       if (player.y < 264) return 'Summit reached'
-      if (outdoorActivity(player) === 'climb')
-        return Math.abs(player.x - ladderX) < 8 ? 'Ladder · Up or down' : 'Vines · Follow the leaves'
       return 'Climb to the flags'
     }
     if (zone === 12) {

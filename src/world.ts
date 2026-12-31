@@ -90,22 +90,27 @@ export const obstacles = [
 ].map(([x, y]) => at(x, y))
 
 // The same cells define the handholds, collision openings and climbing poses.
-export const ladderX = -176
-export const vines = [at(-6, 20), at(-6, 19), at(-7, 19), at(-8, 19), at(-8, 18), at(-8, 17)]
+// Center lines run from the foot of the cliff to its lip, in traversal order.
+export const ladder = [at(-11, 21), at(-11, 16)]
+export const vineRoute = [at(-6, 21), at(-6, 19), at(-8, 19), at(-8, 16)]
+export const ladderX = ladder[0].x
+export const climbRoutes = [ladder, vineRoute]
 export const poolRocks = [at(9, 18), at(12, 20), at(15, 21)]
 export const rings = [at(6, 19), at(10, 21), at(14, 17)]
 export function cliffRoute(x: number, y: number) {
   if (y < 272 || y > 320) return
   if (x === ladderX) return 'ladder'
-  if (vines.some((v) => v.x === x && v.y === y)) return 'vine'
+  const [, right, left] = vineRoute
+  if (y === right.y ? x >= left.x && x <= right.x : x === (y < right.y ? left.x : right.x))
+    return 'vine'
 }
 export function outdoorActivity(p: Point) {
   if (p.y >= 248 && p.y < 360 && p.x >= 56 && p.x < 264) return 'swim'
   if (
     p.x < 0 &&
-    p.y >= 264 &&
-    p.y < 328 &&
-    cliffRoute(Math.round(p.x / tile) * tile, Math.round(p.y / tile) * tile)
+    p.y > 261 &&
+    p.y < 331 &&
+    cliffRoute(Math.round(p.x / tile) * tile, Math.max(272, Math.min(320, Math.round(p.y / tile) * tile)))
   )
     return 'climb'
 }

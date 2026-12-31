@@ -2,7 +2,7 @@ import { Art } from './pixel.ts'
 import { C } from './palette.ts'
 import type { Adventure } from '../adventure.ts'
 import { eighth, swordPose, type Swing } from '../sword.ts'
-import type { Facing } from '../world.ts'
+import { vineRoute, type Facing } from '../world.ts'
 import type { Pose } from '../residents.ts'
 
 export function grass(cut: boolean) {
@@ -167,27 +167,11 @@ function slash(p: Art, action: Action, s: Swing, range: number) {
   p.ctx.restore()
 }
 
-export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25, shadow = true) {
-  const action = s && swordPose(s)
-  const facing = action?.facing ?? pose.facing
-  const side = facing === 'east' || facing === 'west',
-    back = facing === 'north'
-  const planted = action && s?.kind !== 'charge'
-  const walking = !planted && (pose.activity === 'walk' || pose.activity === 'run')
-  const step = walking && pose.frame % 4 < 2 ? (pose.frame < 4 ? 1 : -1) : 0
-  const lean = action?.lean ?? (block ? -1 : 0)
-  if (shadow) p.oval(0, -1, 7, 2, C.d)
-  const behind = action && Math.sin(action.angle) < -0.35
-  if (s && action && behind) slash(p, action, s, range)
-  p.ctx.save()
-  if (facing === 'west') p.ctx.scale(-1, 1)
-  if (back) shield(p, side, back, !!action?.extension, block)
-  for (const d of [-1, 1]) {
-    const x = planted ? d * 3 : side ? (step ? step * d * 3 : d) : 2 * d
-    const y = planted ? (side ? 0 : Math.sign(lean) * d * (back ? 1 : -1)) : step * d < 0 ? -1 : 0
-    p.stamp(x - 2, y - 5, ['kkkk', 'khhk', 'ktbk', 'kbbk', 'kkk.'], C)
-  }
-  p.ctx.translate(side ? lean : 0, step ? -1 : side ? 0 : back ? -lean : lean)
+function boot(p: Art, x: number, y: number) {
+  p.stamp(x - 2, y - 5, ['kkkk', 'khhk', 'ktbk', 'kbbk', 'kkk.'], C)
+}
+
+function cloakAndHead(p: Art, side: boolean, back: boolean, blink: boolean, raised: boolean) {
   // Teal travel cloak, a brass belt and a long wind-blown scarf.
   p.stamp(
     -6,
@@ -207,12 +191,36 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25,
   )
   p.stamp(
     side ? -11 : -8,
-    -12 + (step ? 1 : 0),
+    -12 + (raised ? 1 : 0),
     ['.....kkkkkkk', '..kkkaaaarrr', 'kkaaaarrrkkk', 'kraarkkk....', 'kkk.........'],
     C,
   )
-  head(p, side, back, !s && pose.eyes !== 'open')
+  head(p, side, back, blink)
   p.stamp(-5, -11, ['kaaaaaaaak', '.kraayaark', '..krryrkk.', '...kkk....'], C)
+}
+
+export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25, shadow = true) {
+  const action = s && swordPose(s)
+  const facing = action?.facing ?? pose.facing
+  const side = facing === 'east' || facing === 'west',
+    back = facing === 'north'
+  const planted = action && s?.kind !== 'charge'
+  const walking = !planted && (pose.activity === 'walk' || pose.activity === 'run')
+  const step = walking && pose.frame % 4 < 2 ? (pose.frame < 4 ? 1 : -1) : 0
+  const lean = action?.lean ?? (block ? -1 : 0)
+  if (shadow) p.oval(0, -1, 7, 2, C.d)
+  const behind = action && Math.sin(action.angle) < -0.35
+  if (s && action && behind) slash(p, action, s, range)
+  p.ctx.save()
+  if (facing === 'west') p.ctx.scale(-1, 1)
+  if (back) shield(p, side, back, !!action?.extension, block)
+  for (const d of [-1, 1]) {
+    const x = planted ? d * 3 : side ? (step ? step * d * 3 : d) : 2 * d
+    const y = planted ? (side ? 0 : Math.sign(lean) * d * (back ? 1 : -1)) : step * d < 0 ? -1 : 0
+    boot(p, x, y)
+  }
+  p.ctx.translate(side ? lean : 0, step ? -1 : side ? 0 : back ? -lean : lean)
+  cloakAndHead(p, side, back, !s && pose.eyes !== 'open', !!step)
   if (!s && pose.activity !== 'wave') {
     p.stamp(side ? -3 : back ? 3 : -7, -8 + step, ['.kkk.', 'keedk', 'kffsk', 'kssk.', '.kkk.'], C)
   }
@@ -367,36 +375,30 @@ function head(p: Art, side: boolean, back: boolean, blink: boolean) {
     }
 }
 
-export function climbing(p: Art, pose: Pose) {
-  const phase = pose.activity === 'idle' ? 0 : Math.sin((pose.frame * Math.PI) / 4)
-  // Cling to the wall while stopped. Opposite hands and feet move together.
+// Each hand holds a rung for eight pixels of travel. Derive the pose from
+// position so a pause or a reversal keeps the traveler on the same holds.
+export function climbing(p: Art, x: number, y: number) {
+  const [, right, left] = vineRoute
+  const across = y === right.y && x < right.x && x > left.x
+  const phase = (321 - y + (across ? right.x - x : 0)) & 15
+  const reach = Math.abs(phase - 8) - 4
+  const lift = Math.abs(reach) < 2
+  const shift = lift ? 0 : Math.sign(reach)
+
   for (const d of [-1, 1]) {
-    const lift = Math.round(d * phase * 4)
-    p.stamp(d * 4 - 2, -5 - lift, ['kkkk', 'kbbk', 'ktbk', 'khhk', 'kkkk'], C)
-    const y = -14 + lift
-    p.line(d * 5 - 2, -11, d * 8 - 2, y, C.k, 5)
-    p.line(d * 5 - 1, -10, d * 8 - 1, y + 1, C.e, 3)
-    p.stamp(d * 8 - 2, y - 2, ['.kkk.', 'kffsk', 'ksssk', '.kkk.'], C)
+    const stretch = reach * d
+    const knee = stretch < -1
+    const foot = across ? 3 * d - Math.round(reach / 2) : d * (knee ? 4 : 2)
+    boot(p, foot, knee ? -1 : 0)
+
+    // Only the cuff and fingers peek out from behind the cloak and hair.
+    const handX = (d < 0 ? -9 : 4) + shift
+    const handY = across ? -11 - Math.round(stretch / 2) : Math.max(-11 - stretch, 254 - y)
+    p.stamp(handX - d, -12, ['.kk.', 'kcek', 'keek', 'keek', 'kddk', '.kk.'], C)
+    p.stamp(handX, handY - 1, ['.kk.', 'kffk', 'kfsk', 'kekk', '.kk.'], C)
   }
-  p.ctx.translate(0, Math.round(-Math.abs(phase)))
-  p.stamp(
-    -6,
-    -13,
-    [
-      '.kkkkkkkkkk.',
-      'kceeeeeeeedk',
-      'keccccceeedk',
-      'keeeeeeeeedk',
-      'kdeeeeeeeddk',
-      'kddeeeeedddk',
-      'khhhyyhhhhhk',
-      'kdeeeeeeeddk',
-      'kkkkkkkkkkkk',
-    ],
-    C,
-  )
-  head(p, false, true, false)
-  p.stamp(-6, -11, ['kaaaaaaaaaak', 'kkrrrrrrrrkk', '.krrakkkkk..', 'kraark......', 'kkkkk.......'], C)
+  p.ctx.translate(0, lift ? -1 : 0)
+  cloakAndHead(p, false, true, false, lift)
 }
 
 export function swimming(p: Art, pose: Pose, t: number) {

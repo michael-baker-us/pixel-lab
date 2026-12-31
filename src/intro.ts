@@ -25,8 +25,8 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
   Terrain: [move('Cross water, mud, ice and reeds'), ['Shift', 'B', 'Run, then stop steering to slide']],
   Traversal: [['E', 'Jump', 'Face the ledge and jump across'], move('Walk back down the stairs')],
   Climbing: [
-    move('Climb up or down the ladder'),
-    ['← / →', 'Left / Right', 'Follow the vines sideways'],
+    move('Climb the ladder or follow the vines'),
+    ['Shift', 'B', 'Hold to climb faster'],
   ],
   Swimming: [move('Swim through all three rings'), ['Shift', 'B', 'Hold for faster strokes']],
   Items: [

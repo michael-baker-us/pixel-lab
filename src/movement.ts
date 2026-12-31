@@ -2,7 +2,7 @@ import type Phaser from 'phaser'
 import { Direction, GridEngineHeadless, PhaserTilemap } from 'grid-engine'
 import {
   canStand,
-  cliffRoute,
+  climbRoutes,
   directions,
   openGround,
   outdoorActivity,
@@ -36,6 +36,38 @@ const toTile = (p: Point) => ({
   y: Math.round((p.y + halfHeight) / tile),
 })
 const toWorld = (p: Point) => ({ x: p.x * tile - halfWidth, y: p.y * tile - halfHeight })
+
+// A held direction takes over at a bend. Turning up to half a tile early
+// guides the climber to the corner before switching axes.
+function climbStep(p: Point, inputs: Facing[]) {
+  for (const face of inputs) {
+    const { x, y } = directions[face]
+    for (const route of climbRoutes) {
+      for (let i = 1; i < route.length; i++) {
+        const a = route[i - 1]
+        const b = route[i]
+        if (x && a.y === b.y && p.x >= b.x && p.x <= a.x) {
+          const distance = Math.abs((x > 0 ? a.x : b.x) - p.x)
+          if (!distance) continue
+          if (p.y === a.y) return { face, distance }
+          if (Math.abs(p.y - a.y) <= tile / 2)
+            return { face: p.y > a.y ? 'north' : 'south', distance: Math.abs(p.y - a.y) } as const
+        }
+        if (y && a.x === b.x && p.y >= b.y && p.y <= a.y) {
+          const distance = Math.abs((y > 0 ? a.y : b.y) - p.y)
+          if (!distance) continue
+          if (p.x === a.x) return { face, distance }
+          if (Math.abs(p.x - a.x) <= tile / 2)
+            return { face: p.x > a.x ? 'west' : 'east', distance: Math.abs(p.x - a.x) } as const
+        }
+      }
+    }
+  }
+}
+
+function approach(n: number, goal: number, by: number) {
+  return n + Math.sign(goal - n) * Math.min(by, Math.abs(goal - n))
+}
 
 // Both engines read the same collision cells. Our coordinates mark the center of the boots.
 function collisionMap(scene: Phaser.Scene) {
@@ -220,7 +252,7 @@ export class Walker {
     this.actors = actors
     const surface = outdoorActivity(this.position) ?? terrain(this.position)
     const factor = {
-      climb: 0.65,
+      climb: 0.8,
       swim: 0.72,
       grass: 1,
       mud: 0.45,
@@ -243,9 +275,8 @@ export class Walker {
       }
       if (this.cooldown > 0) this.cooldown--
       const old = this.position
-      const fast = run && surface !== 'climb'
-      if (this.mode === 'grid') this.gridTick(fast)
-      else this.pixelTick(fast)
+      if (this.mode === 'grid') this.gridTick(run)
+      else this.pixelTick(run)
       const moved = Math.hypot(old.x - this.position.x, old.y - this.position.y)
       this.moving = moved > 1e-8
       if (this.moving) {
@@ -257,7 +288,10 @@ export class Walker {
 
   private gridTick(run: boolean) {
     if (!this.grid.isMoving(hero)) {
-      let face = Array.from(this.held.values()).at(-1) ?? this.pending
+      const held = Array.from(this.held.values())
+      let face = held.at(-1) ?? this.pending
+      if (face && outdoorActivity(this.position) === 'climb')
+        face = climbStep(this.position, held.length ? held.reverse() : [face])?.face
       if (terrain(this.position) !== 'ice') this.slide = 0
       else if (face) this.slide = 1
       else if (this.slide) {
@@ -286,6 +320,34 @@ export class Walker {
     if (!this.grid.isMoving(hero)) this.destination = undefined
   }
 
+  private climbTick(inputs: Facing[], speed: number) {
+    let { x, y } = this.position
+    if (outdoorActivity(this.position) === 'climb') {
+      const step = climbStep(this.position, inputs)
+      if (!step) return true
+      this.facing = step.face
+      this.aim = directions[step.face]
+      speed = Math.min(speed, step.distance)
+      x += this.aim.x * speed
+      y += this.aim.y * speed
+    } else {
+      const bottom = y >= 331 && inputs.includes('north')
+      const top = y <= 261 && inputs.includes('south')
+      if (!bottom && !top) return false
+      const entry = climbRoutes
+        .map((path) => bottom ? path[0] : path.at(-1)!)
+        .find((p) => Math.abs(p.x - x) <= 11)
+      if (!entry) return false
+      x = approach(x, entry.x, speed * 1.5)
+      y = approach(y, x === entry.x ? (bottom ? 320 : 272) : (bottom ? 331 : 261), speed)
+    }
+    if (!this.actors.some((p) => Math.abs(p.x - x) < 12 && Math.abs(p.y - y) < 9)) {
+      this.position = { x, y }
+      this.boots.reset(x - 4, y - 3)
+    }
+    return true
+  }
+
   private pixelTick(run: boolean) {
     const held = Array.from(this.held.values())
     let face = held.at(-1) ?? this.pending
@@ -309,14 +371,8 @@ export class Walker {
         dy = directions[dir].y || dy
       }
     this.aim = { x: dx, y: dy }
-    // Guide the boots onto a narrow handhold from within half a tile.
-    // Only assist a straight approach to an open rung or a turn in the vines.
-    const { x, y } = this.position
-    if (x < -40 && y >= 256 && y <= 336 && !(dx && dy)) {
-      const col = Math.round(x / tile) * tile,
-        row = Math.round(y / tile) * tile
-      if (dy && cliffRoute(col, row + dy * tile) && Math.abs(col - x) > 1) dx = Math.sign(col - x)
-      else if (dx && cliffRoute(col + dx * tile, row) && Math.abs(row - y) > 1) dy = Math.sign(row - y)
+    if (this.position.x < -40 && this.position.y >= 255 && this.position.y <= 337) {
+      if (this.climbTick(held.length ? held.reverse() : [face], run ? 2 : 1)) return
     }
     const speed = run ? 120 : 60
     this.boots.velocity.set(dx, dy).normalize().scale(speed)

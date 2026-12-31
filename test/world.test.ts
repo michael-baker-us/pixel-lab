@@ -1,11 +1,16 @@
 import { test, assert, beforeAll, afterAll } from 'vitest'
 import * as Phaser from 'phaser'
+import { climbing, ranger } from '../src/art/adventure.ts'
+import { Art } from '../src/art/pixel.ts'
+import { travelerPose } from '../src/residents.ts'
 import {
   at,
   stations,
   outdoorActivity,
   stationAt,
   nests,
+  ladderX,
+  vineRoute,
   halfWidth,
   halfHeight,
   canStand,
@@ -474,6 +479,104 @@ test('recoil stops at posts and solid props and resets cleanly in every mode', (
       walker.reset()
       walker.advance(0.25, false, [])
       assert.deepEqual(walker.position, spawn)
+    }
+  }
+})
+
+test('climbing stays centered through overlapping inputs and reverses on the same holds', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    for (const run of [false, true]) {
+      walker.reset(at(-6, 21))
+      walker.switchMode(mode, [])
+      const tick = () => walker.advance(1 / 60, run, [])
+      const until = (reached: () => boolean) => {
+        for (let i = 0; i < 160 && !reached(); i++) tick()
+        assert.ok(reached(), mode + ' stalled at ' + JSON.stringify(walker.position))
+      }
+      walker.press('up', 'north')
+      until(() => walker.position.y <= 315)
+      walker.press('left', 'west')
+      until(() => walker.position.x <= -110)
+      assert.equal(walker.position.y, 304)
+      until(() => walker.position.y <= 285)
+      assert.equal(walker.position.x, -128)
+      walker.release('left')
+      walker.release('up')
+      walker.press('down', 'south')
+      until(() => walker.position.y >= 293)
+      walker.press('right', 'east')
+      until(() => walker.position.x >= -110)
+      assert.equal(walker.position.y, 304)
+      until(() => walker.position.y >= 318)
+      assert.equal(walker.position.x, -96)
+      until(() => walker.position.y >= 331)
+      assert.isUndefined(outdoorActivity(walker.position))
+    }
+  }
+})
+
+test('ladder grips hold still, ignore sideways drift and support a faster climb', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    const progress = []
+    for (const fast of [false, true]) {
+      walker.reset(at(-11, 20))
+      walker.switchMode(mode, [])
+      walker.press('up', 'north')
+      walker.press('left', 'west')
+      for (let i = 0; i < 20; i++) walker.advance(1 / 60, fast, [])
+      assert.equal(walker.position.x, -176)
+      progress.push(320 - walker.position.y)
+      walker.release('up')
+      walker.release('left')
+      walker.advance(0.5, false, [])
+      const grip = { ...walker.position }
+      walker.press('right', 'east')
+      walker.advance(0.5, false, [])
+      assert.deepEqual(walker.position, grip)
+    }
+    assert.equal(progress[1], progress[0] * 2)
+  }
+})
+
+test('a single early turn finishes the last few pixels to the vine corner', () => {
+  for (const mode of ['free', 'four'] as const) {
+    walker.reset({ x: -96, y: 309 })
+    walker.switchMode(mode, [])
+    walker.press('left', 'west')
+    walker.advance(10 / 60, false, [])
+    assert.deepEqual(walker.position, { x: -99, y: 304 })
+    walker.reset({ x: -166, y: 256 })
+    walker.press('down', 'south')
+    walker.advance(25 / 60, false, [])
+    assert.equal(walker.position.x, -176)
+    assert.equal(outdoorActivity(walker.position), 'climb')
+  }
+})
+
+test('every climbing pose stays within the northbound walking sprite dimensions', () => {
+  function size(draw: (p: Art) => void) {
+    const p = new Art(40, 40, 20, 28)
+    draw(p)
+    const { data } = p.ctx.getImageData(0, 0, 40, 40)
+    const xs: number[] = []
+    const ys: number[] = []
+    for (let i = 0; i < data.length / 4; i++) {
+      if (!data[i * 4 + 3]) continue
+      xs.push(i % 40)
+      ys.push(Math.floor(i / 40))
+    }
+    return [Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1]
+  }
+  const walking = Array.from({ length: 8 }, (_, i) =>
+    size((p) => ranger(p, travelerPose('north', 0, i, true, false), undefined, false, 25, false)),
+  )
+  const [, right] = vineRoute
+  for (let i = 0; i < 16; i++) {
+    for (const pose of [
+      size((p) => climbing(p, ladderX, 320 - i)),
+      size((p) => climbing(p, right.x - i - 1, right.y)),
+    ]) {
+      assert.deepInclude(walking, pose)
     }
   }
 })

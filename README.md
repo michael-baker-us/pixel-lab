@@ -24,7 +24,7 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | 8 | Terrain | Walk east through water, mud, ice and reeds. Release movement on ice to test sliding. |
 | 9 | Traversal | Press E to jump north over the ledge. Walk back via either staircase. |
 | T | Items | Press E to shoot the middle target. Use Q to cycle between bow, bomb and boomerang. |
-| F | Climbing | Move up the ladder to reach the flags. Try the vines to the right, climbing up, then left, then up again. |
+| F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. |
 | G | Swimming | Walk into the pond and swim through all three gold rings. Hold Shift or B to swim faster. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Return to center. |
 

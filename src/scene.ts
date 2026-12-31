@@ -170,10 +170,14 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     const impactFrame = protectionFrames - adventure.invulnerable * 60
     const catchUp = Math.min(1, Math.max(0, (impactFrame - 10) / 18))
     const lag = 1 - catchUp * catchUp * (3 - 2 * catchUp)
-    const cx = clamp(Math.round(pos.x - drift.x * lag), halfWidth - w / 2)
+    // Frame the cliff from base to summit. On small screens keep the climber in view.
+    const cliff = Math.max(0, Math.min(1, -pos.x / 80, (pos.y - 200) / 40))
+    const frameX = clamp(pos.x + 144, Math.max(0, w / 2 - 66)) * cliff
+    const frameY = clamp(pos.y - 296, Math.max(0, h / 2 - 58)) * cliff
+    const cx = clamp(Math.round(pos.x - drift.x * lag - frameX), halfWidth - w / 2)
     // Leave room for the touch controls below the slalom on tall screens.
     const offset = h > w ? Math.round(h * 0.05) : -9
-    const cy = clamp(Math.round(pos.y - drift.y * lag) + offset, halfHeight - h / 2)
+    const cy = clamp(Math.round(pos.y - drift.y * lag - frameY) + offset, halfHeight - h / 2)
     if (!lag) drift.x = drift.y = 0
     camera.setScroll(cx - w / 2, cy - h / 2)
     const swing = adventure.swing
@@ -181,6 +185,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     const key = [
       surface,
       surface === 'swim' ? Math.floor(t * 10) : 0,
+      surface === 'climb' ? x + ',' + y : '',
       traveler.facing,
       traveler.activity,
       traveler.frame,
@@ -210,7 +215,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
         }
       }
       if (recoil) flinch(art, traveler.facing, action.frame)
-      else if (surface === 'climb') climbing(art, traveler)
+      else if (surface === 'climb') climbing(art, x, y)
       else if (surface === 'swim') swimming(art, traveler, t)
       else ranger(art, traveler, swing, adventure.guarding > 0, lab.tuning.reach, !action)
       if (!action && surface === 'water') {
