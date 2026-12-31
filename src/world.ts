@@ -93,11 +93,13 @@ export const obstacles = [
 // Center lines run from the foot of the cliff to its lip, in traversal order.
 export const ladder = [at(-11, 21), at(-11, 16)]
 export const vineRoute = [at(-6, 21), at(-6, 19), at(-8, 19), at(-8, 16)]
+export const vineBerry = { x: (vineRoute[1].x + vineRoute[2].x) / 2, y: vineRoute[1].y }
 export const ladderX = ladder[0].x
 export const climbRoutes = [ladder, vineRoute]
 export const poolRocks = [at(9, 18), at(12, 20), at(15, 21)]
 export const rings = [at(6, 19), at(10, 21), at(14, 17)]
-export function swimRingAt(p: Point) {
+export function staminaPickupAt(p: Point) {
+  if (Math.hypot(p.x - vineBerry.x, p.y - vineBerry.y) <= 7) return vineBerry
   return rings.find((ring) => Math.hypot(p.x - ring.x, p.y - ring.y) < 12)
 }
 export function cliffRoute(x: number, y: number) {

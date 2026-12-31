@@ -12,7 +12,7 @@ import {
   type Point,
 } from './world.ts'
 import type { Cue } from './adventure.ts'
-import { SwimRings } from './swimming.ts'
+import { StaminaPickups } from './stamina.ts'
 import { reach } from './sword.ts'
 
 export const defaults = {
@@ -90,7 +90,7 @@ export class Practice {
   tuning = { ...defaults }
   props = fixtures()
   shots: Shot[] = []
-  readonly swim: SwimRings
+  readonly pickups: StaminaPickups
   held = false
   item = 0
   hits = 0
@@ -105,10 +105,11 @@ export class Practice {
   cue: (cue: Cue) => void
   constructor(cue: (cue: Cue) => void) {
     this.cue = cue
-    this.swim = new SwimRings(() => cue('pickup'))
+    this.pickups = new StaminaPickups(() => cue('pickup'))
   }
   reset(zone = 0) {
-    if (!zone || zone === 12) this.swim.collected.clear()
+    for (const item of this.pickups.collected.keys())
+      if (!zone || stationAt(item) === zone) this.pickups.collected.delete(item)
     this.props = fixtures().map((p, i) => (!zone || stationAt(p) === zone ? p : this.props[i]))
     this.damage = 0
     this.shards = []
@@ -286,7 +287,7 @@ export class Practice {
     this.remaining = Math.max(0, this.remaining - dt)
     if (this.sweep && (this.sweep.life -= dt) <= 0) this.sweep = undefined
     const zone = stationAt(player)
-    this.swim.advance(dt)
+    this.pickups.advance(dt)
     for (const p of this.props) {
       p.flash = Math.max(0, p.flash - dt)
       if (p.kind !== 'shooter') continue
@@ -390,11 +391,12 @@ export class Practice {
       return 'Climb to the flags'
     }
     if (zone === 12) {
-      if (this.swim.collected.size === rings.length) return 'All rings collected!'
+      const count = rings.filter((ring) => this.pickups.collected.has(ring)).length
+      if (count === rings.length) return 'All rings collected!'
       return (
         (outdoorActivity(player) === 'swim' ? 'Swimming' : 'Shore') +
         ' · ' +
-        this.swim.collected.size +
+        count +
         ' / ' +
         rings.length +
         ' rings'

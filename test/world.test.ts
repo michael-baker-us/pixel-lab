@@ -11,6 +11,7 @@ import {
   nests,
   ladderX,
   rings,
+  vineBerry,
   vineRoute,
   halfWidth,
   halfHeight,
@@ -406,8 +407,10 @@ test('all movement modes can scale the ladder and vines, but not bare cliff', ()
     assert.closeTo(w.position.y, 304, 5)
     travel('west', 90)
     assert.closeTo(w.position.x, -128, 4)
+    assert.isTrue(w.pickups.collected.has(vineBerry))
     travel('north', 110)
     assert.isBelow(w.position.y, 264)
+    assert.isFalse(w.pickups.collected.has(vineBerry))
   }
 })
 
@@ -499,6 +502,8 @@ test('climbing stays centered through overlapping inputs and reverses on the sam
       walker.press('left', 'west')
       until(() => walker.position.x <= -110)
       assert.equal(walker.position.y, 304)
+      assert.isAbove(walker.stamina, 0.95)
+      assert.isTrue(walker.pickups.collected.has(vineBerry))
       until(() => walker.position.y <= 285)
       assert.equal(walker.position.x, -128)
       walker.release('left')
@@ -508,10 +513,12 @@ test('climbing stays centered through overlapping inputs and reverses on the sam
       walker.press('right', 'east')
       until(() => walker.position.x >= -110)
       assert.equal(walker.position.y, 304)
+      assert.isBelow(walker.stamina, 0.8)
       until(() => walker.position.y >= 318)
       assert.equal(walker.position.x, -96)
       until(() => walker.position.y >= 331)
       assert.isUndefined(outdoorActivity(walker.position))
+      assert.isFalse(walker.pickups.collected.has(vineBerry))
     }
   }
 })
@@ -604,6 +611,26 @@ test('ladder use is free and sprinting up vines costs more over the same distanc
       remaining.push(paused)
     }
     assert.isBelow(remaining[1], remaining[0])
+  }
+})
+
+test('the berry saves a last grip, stays used during a fall and returns on landing', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset(vineRoute[1])
+    walker.switchMode(mode, [])
+    walker.press('left', 'west')
+    const climb = (pixels: number) => walker.advance(pixels / (60 * 0.8), false, [])
+    climb(8)
+    walker.stamina = 0.001
+    climb(1)
+    assert.equal(walker.stamina, 1)
+    assert.isFalse(walker.winded)
+    walker.stamina = 0.001
+    climb(1)
+    assert.equal(walker.action?.kind, 'fall')
+    assert.isTrue(walker.pickups.collected.has(vineBerry))
+    assert.equal(walker.advance(0.5, false, []), 'fall')
+    assert.isFalse(walker.pickups.collected.has(vineBerry))
   }
 })
 
@@ -728,20 +755,20 @@ test('a ring saves the last stroke only once and returns on the first step ashor
     assert.isBelow(walker.stamina, beforeReturn)
     swim(40)
     assert.equal(outdoorActivity(walker.position), 'swim')
-    assert.equal(walker.swim.collected.size, 1)
+    assert.equal(walker.pickups.collected.size, 1)
     swim(1)
     assert.isUndefined(outdoorActivity(walker.position))
-    assert.equal(walker.swim.collected.size, 0)
+    assert.equal(walker.pickups.collected.size, 0)
     walker.advance(7 / 60, false, [])
     walker.release('left')
     walker.press('right', 'east')
     walker.advance(16 / 60, false, [])
     assert.equal(outdoorActivity(walker.position), 'swim')
-    assert.equal(walker.swim.collected.size, 0)
+    assert.equal(walker.pickups.collected.size, 0)
     walker.stamina = 0.25
     swim(32)
     assert.isAbove(walker.stamina, 0.95)
-    assert.equal(walker.swim.collected.size, 1)
+    assert.equal(walker.pickups.collected.size, 1)
   }
 })
 
@@ -752,15 +779,15 @@ test('a rescue restores spent rings on landing, after the splash', () => {
     walker.press('right', 'east')
     walker.advance(16 / 60, false, [])
     walker.advance(32 / (60 * 0.72), false, [])
-    assert.equal(walker.swim.collected.size, 1)
+    assert.equal(walker.pickups.collected.size, 1)
     walker.stamina = 0.001
     walker.advance(1 / (60 * 0.72), false, [])
     walker.advance((actionFrames.rescue - 1) / 60, false, [])
     assert.equal(walker.action?.kind, 'rescue')
-    assert.equal(walker.swim.collected.size, 1)
+    assert.equal(walker.pickups.collected.size, 1)
     assert.equal(walker.advance(1 / 60, false, []), 'rescue')
     assert.isUndefined(outdoorActivity(walker.position))
-    assert.equal(walker.swim.collected.size, 0)
+    assert.equal(walker.pickups.collected.size, 0)
   }
 })
 
@@ -788,12 +815,12 @@ test('each swimming ring refills the wheel on the route to the north shore at fu
       walker.release('swim')
       assert.deepEqual(walker.position, target)
       if (rings.includes(target)) {
-        assert.isTrue(walker.swim.collected.has(target))
+        assert.isTrue(walker.pickups.collected.has(target))
         assert.isAbove(walker.stamina, 0.95)
       } else assert.isAbove(walker.stamina, 0)
     }
     assert.isUndefined(outdoorActivity(walker.position))
-    assert.equal(walker.swim.collected.size, 0)
+    assert.equal(walker.pickups.collected.size, 0)
     walker.advance(1.5, false, [])
     assert.equal(walker.stamina, 1)
   }

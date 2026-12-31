@@ -59,7 +59,7 @@ function start(game: Phaser.Scene) {
   }
   strike.onlostpointercapture = () => adventure.release('touch')
   icons()
-  const player = new Walker(game, field.swim)
+  const player = new Walker(game, field.pickups)
   const menu = get<HTMLDialogElement>('menu')
   const zoom = get<HTMLSelectElement>('zoom')
   const controls = get<HTMLSelectElement>('controls')

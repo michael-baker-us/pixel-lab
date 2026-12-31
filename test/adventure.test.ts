@@ -334,22 +334,22 @@ test('the arena supports multiple enemy types and quantities', () => {
 test('the ring check expires without allowing another pickup until reset', () => {
   const cues: Cue[] = []
   const a = new Adventure((cue) => cues.push(cue))
-  const swim = a.practice.swim
-  assert.equal(swim.collect(rings[0]), true)
+  const pickups = a.practice.pickups
+  assert.equal(pickups.collect(rings[0]), true)
   play(a, 10, 'east', rings[0])
-  assert.ok(swim.collected.get(rings[0]))
-  assert.equal(swim.collect(rings[0]), false)
+  assert.ok(pickups.collected.get(rings[0]))
+  assert.equal(pickups.collect(rings[0]), false)
   play(a, 30, 'east', rings[0])
-  assert.equal(swim.collected.get(rings[0]), 0)
-  assert.equal(swim.collect(rings[0]), false)
-  for (const ring of rings) swim.collect(ring)
+  assert.equal(pickups.collected.get(rings[0]), 0)
+  assert.equal(pickups.collect(rings[0]), false)
+  for (const ring of rings) pickups.collect(ring)
   assert.deepEqual(cues, ['pickup', 'pickup', 'pickup'])
   assert.equal(a.practice.status(rings[2]), 'All rings collected!')
   a.reset(11)
-  assert.equal(swim.collected.size, 3)
+  assert.equal(pickups.collected.size, 3)
   a.reset(12)
-  assert.equal(swim.collected.size, 0)
-  assert.equal(swim.collect(rings[0]), true)
+  assert.equal(pickups.collected.size, 0)
+  assert.equal(pickups.collect(rings[0]), true)
 })
 
 test('the sword is stowed on a climb and in deep water, then works on land', () => {

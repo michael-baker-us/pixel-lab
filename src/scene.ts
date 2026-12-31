@@ -1,5 +1,5 @@
-import { checkDuration } from './swimming.ts'
-import { staminaWheel, swimRing, ringCheck } from './art/outdoors.ts'
+import { checkDuration } from './stamina.ts'
+import { goldBerry, pickupCheck, staminaWheel, swimRing } from './art/outdoors.ts'
 import { extras, prop } from './art/practice.ts'
 import { protectionFrames, spawnPoints } from './adventure.ts'
 import { actionFrames, type Walker } from './movement.ts'
@@ -13,6 +13,7 @@ import { setPalette } from './art/palette.ts'
 import { Art } from './art/pixel.ts'
 import {
   rings,
+  vineBerry,
   climbAt,
   outdoorActivity,
   terrain,
@@ -49,9 +50,11 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       -mapTop - halfHeight,
     )
     for (const ring of rings) {
-      if (adventure.practice.swim.collected.has(ring)) continue
+      if (adventure.practice.pickups.collected.has(ring)) continue
       ctx.drawImage(swimRing(false, 0).canvas, halfWidth + ring.x - 12, ring.y - mapTop - 12)
     }
+    if (!adventure.practice.pickups.collected.has(vineBerry))
+      ctx.drawImage(goldBerry(0).canvas, halfWidth + vineBerry.x - 10, vineBerry.y - mapTop - 18)
     const tuft = grass(false).canvas
     for (const patch of adventure.patches)
       ctx.drawImage(tuft, halfWidth + patch.x - 5, patch.y - mapTop - 10)
@@ -82,11 +85,17 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const floats = [false, true].map((done) =>
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
-  const check = texture('ring-check', ringCheck)
-  const markers = rings.map((r) => ({
-    ring: scene.add.image(r.x, r.y - 2, floats[0][0]).setDepth(r.y - 10),
-    tick: scene.add.image(r.x, r.y, check).setDepth(490).setVisible(false),
-  }))
+  const berries = [0, 1].map((i) => texture('berry' + i, () => goldBerry(i)))
+  const check = texture('pickup-check', pickupCheck)
+  const markers = [...rings, vineBerry].map((point) => {
+    const berry = point === vineBerry
+    const image = scene.add.image(point.x, point.y - (berry ? 8 : 2), berry ? berries[0] : floats[0][0])
+    return {
+      point,
+      image: image.setDepth(point.y - 10),
+      tick: scene.add.image(point.x, point.y, check).setDepth(490).setVisible(false),
+    }
+  })
   const blades = [texture('tuft', () => grass(false)), texture('stubble', () => grass(true))]
   const tufts = adventure.patches.map((p) => scene.add.image(p.x, p.y - 4, blades[0]).setDepth(p.y - 2))
   const objects = adventure.practice.props.map((_, i) => {
@@ -321,16 +330,19 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       extras(fx, adventure, player, t)
     }
     const frame = Math.floor(t * 2)
-    markers.forEach(({ ring, tick }, i) => {
-      const remaining = lab.swim.collected.get(rings[i])
-      ring.setVisible(remaining !== 0)
+    markers.forEach(({ point, image, tick }, i) => {
+      const remaining = lab.pickups.collected.get(point)
+      const berry = point === vineBerry
+      image.setVisible(remaining === undefined || (!berry && remaining > 0))
       tick.setVisible(!!remaining)
-      if (remaining === 0) return
-      const key = floats[Number(remaining !== undefined)][(frame + i) % 2]
-      if (ring.texture.key !== key) ring.setTexture(key)
+      if (image.visible) {
+        const frames = berry ? berries : floats[Number(remaining !== undefined)]
+        const key = frames[(frame + i) % 2]
+        if (image.texture.key !== key) image.setTexture(key)
+      }
       if (remaining) {
         const progress = 1 - remaining / checkDuration
-        tick.setY(rings[i].y - 24 - Math.round(8 * progress))
+        tick.setY(point.y - (berry ? 32 : 24) - Math.round(8 * progress))
       }
     })
     if (frame !== lastFrame) {

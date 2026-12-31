@@ -256,7 +256,30 @@ export function swimRing(collected: boolean, frame: number) {
   return art
 }
 
-export function ringCheck() {
+export function goldBerry(frame: number) {
+  const art = new Art(20, 20, 10, 10)
+  art.stamp(-6, -8, [
+    '.......kkkk.',
+    '..kkk.kpvlk.',
+    '..klvkgllk..',
+    '...kgvgkk...',
+    '....kkkk....',
+    '..kkyyyokk..',
+    '.kywwwyyoak.',
+    '.kywwyyyoak.',
+    '.kyyyyyooak.',
+    '.koyyyyoork.',
+    '..kooooark..',
+    '...karrrk...',
+    '....kkkk....',
+  ], C)
+  const side = frame ? 1 : -1
+  art.stamp(side * 7 - 2, -6, ['..y..', '..w..', 'ywwwy', '..w..', '..y..'], C)
+  art.rect(-side * 7, 3, 1, 1, C.w)
+  return art
+}
+
+export function pickupCheck() {
   const art = new Art(12, 8)
   art.stamp(
     0,

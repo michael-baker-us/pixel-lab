@@ -1,4 +1,4 @@
-import { SwimRings } from './swimming.ts'
+import { StaminaPickups } from './stamina.ts'
 import type Phaser from 'phaser'
 import { Direction, GridEngineHeadless, PhaserTilemap } from 'grid-engine'
 import {
@@ -101,7 +101,7 @@ export class Walker {
   speed = 1
   stamina = 1
   winded = false
-  readonly swim: SwimRings
+  readonly pickups: StaminaPickups
   private shore: Point = stations[12]
   action?: { kind: keyof typeof actionFrames; frame: number; from: Point; to: Point; travelFrames?: number }
   private queuedAction?: 'jump' | 'roll'
@@ -117,8 +117,8 @@ export class Walker {
   private boots: Phaser.Physics.Arcade.Body
   private blockers: Phaser.Physics.Arcade.StaticBody[] = []
 
-  constructor(scene: Phaser.Scene, swim = new SwimRings()) {
-    this.swim = swim
+  constructor(scene: Phaser.Scene, pickups = new StaminaPickups()) {
+    this.pickups = pickups
     const { map, layer } = collisionMap(scene)
     // Drive Grid Engine from the same clock as Arcade so opening a panel freezes both.
     this.grid.create(new PhaserTilemap(map), {
@@ -164,7 +164,7 @@ export class Walker {
     this.stamina = 1
     this.winded = false
     this.shore = stations[12]
-    this.swim.collected.clear()
+    this.pickups.collected.clear()
     this.action = undefined
     this.position = { x: point.x, y: point.y }
     this.facing = facing
@@ -254,17 +254,16 @@ export class Walker {
 
   private spendStamina(from: Point, distance: number) {
     const swimming = outdoorActivity(this.position) === 'swim'
-    if (swimming) {
-      // Remember a dry, grid-aligned landing even if the movement mode changes mid-swim.
-      if (outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
-      // Contact on the last stroke saves the swimmer before exhaustion.
-      if (this.swim.collect(this.position)) {
-        this.stamina = 1
-        return
-      }
-    } else {
-      if (this.swim.collected.size) this.swim.collected.clear()
-      if (climbAt(this.position) !== 'vine') return
+    if (!swimming && climbAt(this.position) !== 'vine') {
+      if (this.pickups.collected.size) this.pickups.collected.clear()
+      return
+    }
+    // Remember a dry, grid-aligned landing even if the movement mode changes mid-swim.
+    if (swimming && outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
+    // A pickup on the last step or stroke takes priority over exhaustion.
+    if (this.pickups.collect(this.position)) {
+      this.stamina = 1
+      return
     }
 
     const climbing = this.position.y < from.y ? 0.007 : this.position.y > from.y ? 0.002 : 0.005
@@ -292,15 +291,13 @@ export class Walker {
     const u = Math.min(1, ++a.frame / (a.travelFrames ?? actionFrames[a.kind]))
     if (a.kind === 'rescue') {
       // Play the splash in place. Crossing the pond would collect rings along the way.
-      if (u >= 1) {
-        this.position = a.to
-        this.swim.collected.clear()
-      }
+      if (u >= 1) this.position = a.to
     } else {
       const k = a.kind === 'fall' ? u * u : a.kind === 'roll' ? 1 - (1 - u) ** 2 : u
       this.position = { x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k }
     }
     if (a.kind === 'fall' ? u === 1 : a.frame >= actionFrames[a.kind]) {
+      if (a.kind === 'fall' || a.kind === 'rescue') this.pickups.collected.clear()
       this.action = undefined
       this.cooldown = a.kind === 'recoil' ? 0 : 9
       this.sync()
