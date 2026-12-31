@@ -1,5 +1,7 @@
 # Willowbrook practice grounds
 
+[Play Willowbrook on GitHub Pages](https://michael-baker-us.github.io/pocket-lab/)
+
 Fifteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
 ![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
@@ -121,6 +123,10 @@ The prototype follows the [Phaser Vite TypeScript template](https://github.com/p
 ## Develop
 
 Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and `npm run dev` to start Vite. Run `npm run build` for type checking and the single-file build.
+
+### GitHub Pages
+
+Push to `main` to publish the game. [Deploy GitHub Pages](.github/workflows/pages.yml) installs locked dependencies, runs `npm run build` and publishes only `dist/`. The relative Vite base keeps the same build playable at `/pocket-lab/` and offline. To redeploy, open **Actions → Deploy GitHub Pages → Run workflow** and choose `main`. The repository uses **Settings → Pages → GitHub Actions**.
 
 ### Where to make changes
 
