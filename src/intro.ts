@@ -26,9 +26,9 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
   Traversal: [['E', 'Jump', 'Face the ledge and jump across'], move('Walk back down the stairs')],
   Climbing: [
     move('Climb the ladder or vines'),
-    ['Shift', 'B', 'Climb faster · Berry +25% stamina'],
+    ['Shift', 'B', 'Climb faster · Berry +1/3 stamina'],
   ],
-  Swimming: [move('Rings give +25% stamina each'), ['Shift', 'B', 'Swim faster · Uses more stamina']],
+  Swimming: [move('Rings give +1/3 stamina each'), ['Shift', 'B', 'Swim faster · Uses more stamina']],
   Items: [
     ['E', 'Bow', 'Aim and fire at a target'],
     ['Q', 'Next item', 'Cycle bow, bomb and boomerang'],

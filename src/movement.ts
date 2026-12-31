@@ -262,7 +262,7 @@ export class Walker {
     if (swimming && outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
     // A pickup on the last step or stroke takes priority over exhaustion.
     if (this.pickups.collect(this.position)) {
-      this.stamina = Math.min(1, this.stamina + 0.25)
+      this.stamina = Math.min(1, this.stamina + 1 / 3)
       return
     }
 

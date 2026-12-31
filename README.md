@@ -24,8 +24,8 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | 8 | Terrain | Walk east through water, mud, ice and reeds. Release movement on ice to test sliding. |
 | 9 | Traversal | Press E to jump north over the ledge. Walk back via either staircase. |
 | T | Items | Press E to shoot the middle target. Use Q to cycle between bow, bomb and boomerang. |
-| F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. The gold berry at the bend restores a quarter of the stamina wheel once per climb, up to a full wheel. It returns when you reach the top or bottom, including after a fall. |
-| G | Swimming | Swim through all three gold rings. Each ring restores a quarter of the stamina wheel once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
+| F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. The gold berry at the bend restores one-third of the stamina wheel once per climb, up to a full wheel. It returns when you reach the top or bottom, including after a fall. |
+| G | Swimming | Swim through all three gold rings. Each ring restores one-third of the stamina wheel once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Return to center. |
 
 The [stamina wheel](docs/stamina.gif) appears on vines and in the pond. Moving drains it, and holding Shift or B costs more per stroke or step. Hold still to conserve stamina. The wheel turns red at one quarter and refills on land. Ladders cost no stamina.
