@@ -2,7 +2,7 @@
 
 ## Project Structure
 
-Willowbrook uses Phaser 4 and TypeScript. `src/main.ts` runs the game loop.
+Pixel Lab uses Phaser 4 and TypeScript. `src/main.ts` runs the game loop.
 
 - Define stations, terrain and collision cells in `src/world/map.ts`. Use `at(column, row)` to convert 16-pixel tiles to world coordinates. Keep drills in `src/world/`.
 - Put player movement in `src/movement/` and combat in `src/combat/`. Share sword timing and angles through `src/combat/sword.ts`.

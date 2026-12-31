@@ -1,10 +1,12 @@
-# Willowbrook practice grounds
+# Pixel Lab
 
-[Play Willowbrook on GitHub Pages](https://michael-baker-us.github.io/pocket-lab/)
+An experimental playground for developing and testing top-down 2D pixel-art game mechanics.
+
+[Play Pixel Lab on GitHub Pages](https://michael-baker-us.github.io/pixel-lab/)
 
 Fifteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
-![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
+![The traveler between a sand arena and cuttable grass](docs/pixel-lab.png)
 
 [Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [Last Stand](docs/laststand.png) · [Riding](docs/riding.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
 
@@ -112,13 +114,13 @@ Switching to Grid walk snaps the traveler to the nearest open cell. The other mo
 
 The prototype follows the [Phaser Vite TypeScript template](https://github.com/phaserjs/template-vite-ts) in the existing Vite project. [Grid Engine](https://github.com/Annoraaq/grid-engine) runs tile movement through its headless API and Phaser tilemap adapter. Phaser Arcade Physics drives both pixel modes. The ROM projects informed the timing and controls. All sprites are original.
 
-| Reference | Takeaway for Willowbrook |
+| Reference | Takeaway for Pixel Lab |
 | --- | --- |
 | [pret/pokefirered player movement](https://github.com/pret/pokefirered/blob/master/src/field_player_avatar.c) and [step tables](https://github.com/pret/pokefirered/blob/master/src/event_object_movement.c) | The on-foot controller distinguishes turning from rest and changing course mid-walk. Its movement tables informed the 16-tick walk and eight-tick run. This trial removes the stationary turn delay. |
-| [pret/pokecrystal movement tables](https://github.com/pret/pokecrystal/blob/master/engine/overworld/map_objects.asm) and [Island Walker](https://github.com/Rangi42/island-walker/blob/main/README.md) | Crystal groups steps by distance and duration. Island Walker adds a 60 fps overworld and B-button running. Willowbrook uses a fixed 60 Hz simulation with one-pixel walking increments and double speed on B. |
-| [GB Studio top-down engine](https://github.com/chrismaltby/gbvm/blob/main/src/states/topdown.c) | Evaluate the next direction at the grid boundary. Willowbrook keeps the most recent direction for the next step. |
+| [pret/pokecrystal movement tables](https://github.com/pret/pokecrystal/blob/master/engine/overworld/map_objects.asm) and [Island Walker](https://github.com/Rangi42/island-walker/blob/main/README.md) | Crystal groups steps by distance and duration. Island Walker adds a 60 fps overworld and B-button running. Pixel Lab uses a fixed 60 Hz simulation with one-pixel walking increments and double speed on B. |
+| [GB Studio top-down engine](https://github.com/chrismaltby/gbvm/blob/main/src/states/topdown.c) | Evaluate the next direction at the grid boundary. Pixel Lab keeps the most recent direction for the next step. |
 | [Adventure Reforged](https://github.com/shin-gamedev/gbs-plugins) | Try free diagonal movement around solid obstacles. Free walk normalizes diagonal speed and uses Arcade collision separation so the traveler can slide along fences. |
-| [Game Boy Pan Docs](https://github.com/gbdev/pandocs/blob/master/src/Tile_Data.md) | Hardware tiles are 8×8 pixels with four color indices. Willowbrook pairs 16-pixel movement cells with small pixel stamps, flat swatches and an optional four-tone green palette. |
+| [Game Boy Pan Docs](https://github.com/gbdev/pandocs/blob/master/src/Tile_Data.md) | Hardware tiles are 8×8 pixels with four color indices. Pixel Lab pairs 16-pixel movement cells with small pixel stamps, flat swatches and an optional four-tone green palette. |
 
 ## Develop
 
@@ -126,7 +128,7 @@ Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and 
 
 ### GitHub Pages
 
-Push to `main` to publish the game. [Deploy GitHub Pages](.github/workflows/pages.yml) installs locked dependencies, runs `npm run build` and publishes only `dist/`. The relative Vite base keeps the same build playable at `/pocket-lab/` and offline. To redeploy, open **Actions → Deploy GitHub Pages → Run workflow** and choose `main`. The repository uses **Settings → Pages → GitHub Actions**.
+Push to `main` to publish the game. [Deploy GitHub Pages](.github/workflows/pages.yml) installs locked dependencies, runs `npm run build` and publishes only `dist/`. The relative Vite base keeps the same build playable at `/pixel-lab/` and offline. To redeploy, open **Actions → Deploy GitHub Pages → Run workflow** and choose `main`. The repository uses **Settings → Pages → GitHub Actions**.
 
 ### Where to make changes
 
