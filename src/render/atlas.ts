@@ -37,7 +37,7 @@ export function createAtlas(scene: Phaser.Scene, land: string, adventure: Advent
     }
     const shoe = goldShoe(0).canvas
     for (const item of horseshoes) {
-      if (!player.shoes.has(item)) ctx.drawImage(shoe, halfWidth + item.x - 10, item.y - mapTop - 19)
+      if (!adventure.practice.pickups.collected.has(item)) ctx.drawImage(shoe, halfWidth + item.x - 10, item.y - mapTop - 19)
     }
     for (const ring of rings) {
       if (adventure.practice.pickups.collected.has(ring)) continue

@@ -9,6 +9,7 @@ import {
   area,
   texture,
   pixels,
+  visible,
 } from '../../support/game.ts'
 
 test('Riding has an interactive horse, a complete circuit, touch controls and a local reset', () => {
@@ -33,26 +34,40 @@ test('Riding has an interactive horse, a complete circuit, touch controls and a 
   expect(menu().open).toBe(true)
   press('KeyM')
   // Brake after the first horseshoe on the home straight.
+  expect(visible('shoe')).toHaveLength(5)
   press('ShiftLeft', 33)
+  expect(text('readout')).toContain('+1 spur')
+  expect(visible('shoe')).toHaveLength(4)
+  expect(visible('pickup-check')).toHaveLength(1)
   expect(text('readout')).toContain('1 / 5')
+  press('KeyM')
+  press('KeyM')
   press('KeyC')
   expect(text('readout')).toContain('Mounted')
+  frames(40)
+  expect(visible('pickup-check')).toHaveLength(0)
+  expect(visible('shoe')).toHaveLength(4)
   press('KeyE')
+  expect(visible('shoe')).toHaveLength(5)
   expect(text('use')).toContain('Mount')
   press('KeyR')
   press('KeyE')
   for (let i = 0; i < 3; i++) press('ShiftLeft', 48)
+  expect(text('readout')).toContain('Mounted')
+  // Two pickups extend the initial three bursts to five before the horse needs a rest.
+  for (let i = 0; i < 2; i++) press('KeyB', 48)
+  frames(2)
   expect(text('readout')).toContain('Resting')
-  for (let stretch = 0; stretch < 2; stretch++) {
-    frames(130)
-    for (let i = 0; i < 3; i++) press('KeyB', 48)
-  }
+  frames(260)
+  for (let i = 0; i < 4; i++) press('KeyB', 48)
+  expect(text('readout')).toContain('5 / 5')
+  frames(38)
   expect(text('readout')).toContain('All horseshoes')
   press('KeyE')
   expect(text('use')).toContain('Mount')
   expect((get('strike') as HTMLButtonElement).disabled).toBe(false)
   press('KeyE')
-  expect(text('readout')).toContain('All horseshoes')
+  expect(text('readout')).toContain('0 / 5')
   press('KeyR')
   expect(text('readout')).toContain('Ready')
   press('KeyE')
@@ -85,12 +100,15 @@ test('tap to spur on keyboard or touch, hold to spend only once and brake to sto
   frames(15)
   expect(text('readout')).toContain('Gallop')
   expectMeter(true)
+  expect(text('readout')).toContain('+1 spur')
   frames(40)
   expect(text('readout')).toContain('Mounted')
-  expectMeter(true)
-  frames(45)
   expectMeter(false)
   key('KeyB', false)
+  press('KeyB', 55)
+  expectMeter(true)
+  frames(86)
+  expectMeter(false)
   press('KeyH')
   const capture = vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
   try {

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { Adventure } from '../../src/combat/adventure.ts'
 import {
   at,
+  fieldEdge,
   obstacles,
   directions,
   stations,
@@ -18,31 +19,31 @@ test('signs, switches, gate and guide give context-sensitive help', () => {
     field.use(at(x, y), 'north', directions.north)
     return field.message
   }
-  expect(use(-16, -8)).toContain('northeast')
-  expect(use(-11, -11)).toContain('Locked')
-  expect(use(-9, -9)).toContain('opened')
-  expect(use(-11, -11)).toContain('clear')
-  expect(use(-9, -9)).toContain('closed')
-  expect(use(-12, -8)).toContain('switch')
-  expect(use(-12, -8)).toContain('chest')
-  expect(use(-7, -8)).toContain('object')
-  expect(use(0, -13)).toContain('crate')
+  expect(use(-16, -19)).toContain('northeast')
+  expect(use(-11, -22)).toContain('Locked')
+  expect(use(-7, -21)).toContain('opened')
+  expect(use(-11, -22)).toContain('clear')
+  expect(use(-7, -21)).toContain('closed')
+  expect(use(-12, -20)).toContain('switch')
+  expect(use(-12, -20)).toContain('chest')
+  expect(use(-7, -18)).toContain('object')
+  expect(use(-11, -7)).toContain('crate')
 })
 
 test('a blocked push keeps the crate in place and both pressure plates can be solved', () => {
   const field = new Adventure().practice
   const block = field.props.find((o) => o.kind === 'block')!
-  field.use(at(0, -9), 'north', directions.north)
-  field.use(at(0, -10), 'north', directions.north)
-  for (let y = -8; y >= -9; y--) field.use(at(-3, y), 'north', directions.north)
+  field.use(at(-11, -9), 'north', directions.north)
+  field.use(at(-11, -10), 'north', directions.north)
+  for (let y = -8; y >= -9; y--) field.use(at(-16, y), 'north', directions.north)
   expect(field.message).toBe('Both plates pressed!')
-  field.use(at(0, -11), 'north', directions.north)
-  field.use(at(0, -12), 'north', directions.north)
+  field.use(at(-11, -11), 'north', directions.north)
+  field.use(at(-11, -12), 'north', directions.north)
   expect(field.message).toContain('Blocked')
   expect(block.y).toBe(-208)
   field.reset()
-  field.use(at(-1, -10), 'east', directions.east)
-  expect(field.props.find((o) => o.kind === 'block')!.x).toBe(16)
+  field.use(at(-12, -10), 'east', directions.east)
+  expect(field.props.find((o) => o.kind === 'block')!.x).toBe(stations[7].x + 16)
 })
 
 test('pots shatter once, scenery stays intact, repeated item inputs respect cooldowns', () => {
@@ -57,12 +58,12 @@ test('pots shatter once, scenery stays intact, repeated item inputs respect cool
   expect(field.solid).not.toContain(pot)
   expect(chest.active).toBe(false)
   field.item = 1
-  const p = at(18, 9)
+  const p = { x: fieldEdge, y: stations[10].y }
   for (let i = 0; i < 2; i++) field.use(p, 'east', directions.east)
   expect(field.shots).toHaveLength(1)
   for (let i = 0; i < 10; i++) a.advance(1 / 60, p, 'east')
   expect(field.shots[0].dx).toBe(0)
-  expect(field.shots[0].x).toBeLessThan(296)
+  expect(field.shots[0].x).toBeLessThan(fieldEdge + 8)
 })
 
 test('route hints describe both vine turns, the ladder and summit', () => {
@@ -91,7 +92,7 @@ test('a returning boomerang reverses at the boundary and bolts stop outside the 
   const a = new Adventure()
   const field = a.practice
   field.item = 2
-  const p = at(18, 9)
+  const p = { x: fieldEdge, y: stations[10].y }
   field.use(p, 'east', directions.east)
   for (let i = 0; i < 5; i++) a.advance(1 / 60, p, 'east')
   expect(field.shots[0].dx).toBeLessThan(0)

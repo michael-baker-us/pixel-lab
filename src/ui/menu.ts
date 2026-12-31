@@ -1,9 +1,18 @@
 import type { Adventure } from '../combat/adventure.ts'
 import type { createScene } from '../render/scene.ts'
-import { track, halfWidth, mapTop, mapHeight, shortcuts, stations, stationAt } from '../world/map.ts'
+import { track, northYards, halfWidth, mapTop, mapHeight, shortcuts, stations, stationAt } from '../world/map.ts'
 import type { Walker } from '../movement/walker.ts'
 import { startingMode, type Mode } from '../movement/steering.ts'
 import { get } from './dom.ts'
+
+// Presentation order is independent of station IDs, map positions and hotkeys.
+const areaGroups = {
+  Stamina: [11, 12, 13, 15],
+  'On foot': [3, 8, 9],
+  Exploration: [6, 7, 16, 17],
+  Swordplay: [2, 4],
+  Combat: [1, 5, 10, 14],
+}
 
 export function setupMenu(
   player: Walker,
@@ -43,25 +52,42 @@ export function setupMenu(
   chart.append(scene.atlas)
   // Center markers within their courts even when the arrival point sits at the entrance.
   const markerX: Record<number, number> = {
-    1: -104, 2: 104, 4: -224, 5: 224, 8: 184, 12: 160, 14: 192, 15: 0,
+    1: -104, 2: 104, 4: -248, 5: 248, 6: -northYards.center, 7: -northYards.center,
+    8: northYards.center, 9: -248, 10: 248, 12: 184, 14: northYards.center, 15: 0, 17: 144,
+  }
+  const markerY: Record<number, number> = {
+    1: -16, 2: -16, 3: 152, 4: -16, 5: -16, 7: -152, 8: -152, 9: 152, 10: 152,
+    11: 304, 15: track.y, 16: 1008, 17: 1008,
   }
   for (const [i, station] of stations.entries()) {
     if (!i) continue
-    const button = document.createElement('button')
-    button.dataset.zone = String(i)
-    const key = document.createElement('kbd')
-    key.textContent = shortcuts[i]
-    button.append(key, station.name)
-    get('destinations').append(button)
     const marker = document.createElement('button')
     marker.textContent = shortcuts[i]
     marker.title = station.name
     marker.setAttribute('aria-label', 'Go to ' + station.name)
     marker.onclick = () => restart(i)
     marker.style.left = 50 + ((markerX[i] ?? station.x) / halfWidth) * 50 + '%'
-    const markerY = i === 15 ? track.y : station.y + (i === 3 ? 48 : 0)
-    marker.style.top = ((markerY - mapTop) / mapHeight) * 100 + '%'
+    marker.style.top = (((markerY[i] ?? station.y) - mapTop) / mapHeight) * 100 + '%'
     chart.append(marker)
+  }
+  for (const [title, zones] of Object.entries(areaGroups)) {
+    const group = document.createElement('div')
+    group.className = 'areaGroup'
+    group.setAttribute('role', 'group')
+    const heading = document.createElement('h2')
+    heading.id = 'group-' + zones[0]
+    heading.textContent = title
+    group.setAttribute('aria-labelledby', heading.id)
+    group.append(heading)
+    for (const zone of zones) {
+      const button = document.createElement('button')
+      button.dataset.zone = String(zone)
+      const key = document.createElement('kbd')
+      key.textContent = shortcuts[zone]
+      button.append(key, stations[zone].name)
+      group.append(button)
+    }
+    get('destinations').append(group)
   }
   function panel(map: boolean) {
     if (menu.open && get('guide').hidden !== map) {

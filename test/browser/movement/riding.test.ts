@@ -27,7 +27,7 @@ test('the paddock matches the glider field and leaves a clear three-spur straigh
   assert.equal(stationAt(stations[14]), 14)
 })
 
-test('mount, steer, collect all five horseshoes and dismount in every movement mode', () => {
+test('mount, steer, save horseshoes at full charge and dismount in every movement mode', () => {
   for (const mode of ['free', 'four', 'grid'] as const) {
     walker.reset(stations[15], 'east')
     walker.switchMode(mode, [])
@@ -42,19 +42,19 @@ test('mount, steer, collect all five horseshoes and dismount in every movement m
     }
     ride('east', 25)
     assert.deepEqual(walker.position, { x: track.right + track.radius, y: saddle.y })
-    assert.equal(walker.shoes.size, 1)
+    assert.equal(walker.pickups.collected.size, 0)
     ride('north', 14)
     ride('west', 34)
     ride('south', 14)
     ride('east', 5)
-    assert.equal(walker.shoes.size, 5)
+    assert.equal(walker.pickups.collected.size, 0)
     walker.ride()
     assert.isFalse(walker.mounted)
     assert.isTrue(walker.nearHorse)
     walker.ride()
     assert.deepEqual(walker.position, horseshoes[4])
     walker.reset(stations[15])
-    assert.equal(walker.shoes.size, 0)
+    assert.equal(walker.pickups.collected.size, 0)
     assert.isFalse(walker.mounted)
   }
 })
@@ -109,11 +109,12 @@ test('a spur carries a full burst, then returns to a trot even with run held', (
     walker.switchMode(mode, [])
     walker.ride()
     const gallop = walker.gallop
+    walker.press('steer', 'north')
     gallop.spur()
     walker.advance(32 / 99, true, [])
     assert.equal(gallop.spurs, 2)
     assert.isTrue(walker.running)
-    assert.isAbove(walker.position.x, -70)
+    assert.isBelow(walker.position.y, saddle.y - 56)
     gallop.spur() // Too soon. A double tap doesn't waste the next spur.
     walker.press('steer', 'west')
     walker.advance(48 / 99, true, [])
@@ -123,9 +124,11 @@ test('a spur carries a full burst, then returns to a trot even with run held', (
     walker.advance(16 / 99, true, [])
     assert.isFalse(walker.running)
     assert.closeTo(x - walker.position.x, tile, 0.1)
-    assert.isAbove(gallop.spurs, 2)
+    assert.equal(gallop.spurs, 2)
     walker.clear()
-    walker.advance(0.6, false, [])
+    walker.advance(0.7, false, [])
+    assert.closeTo(gallop.spurs, 2.46, 0.02)
+    walker.advance(0.55, false, [])
     assert.equal(gallop.spurs, 3)
   }
 })
@@ -155,7 +158,9 @@ test('three chained spurs keep their full distance and recharge individually', (
     assert.equal(walker.position.y, track.y)
     assert.closeTo(walker.position.x, 240, tile)
     walker.release('steer')
-    walker.advance(0.72, false, [])
+    walker.advance(1.2, false, [])
+    assert.equal(walker.gallop.spurs, 0)
+    walker.advance(1.02, false, [])
     assert.equal(Math.floor(walker.gallop.spurs), 1)
     walker.gallop.spur()
     walker.advance(4 / 99, false, [])
@@ -177,12 +182,12 @@ test('free gallops follow both bends when the rider releases steering, and can l
   walker.switchMode('free', [])
   walker.ride()
   for (let i = 0; i < 9; i++) {
-    if (i && i % 3 === 0) walker.advance(2.2, false, [])
+    if (i && i % 3 === 0) walker.advance(4.3, false, [])
     walker.gallop.spur()
     walker.advance(80 / 99, false, [])
     assert.equal(stationAt(walker.position), 15)
   }
-  assert.equal(walker.shoes.size, 5)
+  assert.equal(walker.pickups.collected.size, 5)
   walker.reset(stations[15])
   walker.ride()
   walker.press('steer', 'west')
@@ -200,6 +205,50 @@ test('free gallops follow both bends when the rider releases steering, and can l
   const stopped = walker.position
   walker.advance(0.5, false, [])
   assert.deepEqual(walker.position, stopped)
+})
+
+test('a horseshoe immediately restores one spur once per ride without interrupting the burst', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset(stations[15])
+    walker.switchMode(mode, [])
+    walker.ride()
+    const gallop = walker.gallop
+    gallop.spurs = 1
+    gallop.spur()
+    walker.advance(16 / 99, false, [])
+    assert.equal(gallop.spurs, 0)
+    walker.advance(16 / 99, false, [])
+    assert.equal(gallop.spurs, 1)
+    assert.closeTo(gallop.progress, 0.6, 1e-8)
+    assert.isTrue(walker.pickups.collected.has(horseshoes[0]))
+    walker.pickups.advance(1)
+    walker.advance(30 / 99, false, [])
+    assert.isTrue(gallop.ready)
+    walker.press('back', 'west')
+    gallop.spur()
+    walker.advance(32 / 99, false, [])
+    assert.equal(gallop.spurs, 0)
+    assert.equal(walker.pickups.collected.get(horseshoes[0]), 0)
+    walker.ride()
+    assert.equal(walker.pickups.collected.size, 0)
+    walker.ride()
+    walker.advance(3 / 99, false, [])
+    assert.equal(gallop.spurs, 1)
+    assert.isTrue(walker.pickups.collected.has(horseshoes[0]))
+  }
+})
+
+test('a trotting pickup keeps partial recharge and caps the meter at three spurs', () => {
+  const w = pixelWalker()
+  for (const initial of [1, 2]) {
+    w.reset(stations[15])
+    w.ride()
+    w.gallop.spurs = initial
+    w.press('move', 'east')
+    w.advance(64 / 99, false, [])
+    assert.closeTo(w.gallop.spurs, Math.min(3, initial + 1 + 64 / 99), 1e-8)
+    assert.equal(w.pickups.collected.size, 1)
+  }
 })
 
 test('a rail stops the gallop and blocks further spur spending', () => {

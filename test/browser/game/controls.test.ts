@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { stations } from '../../../src/world/map.ts'
+import { shortcuts, stations } from '../../../src/world/map.ts'
 import {
   game,
   touch,
@@ -14,6 +14,27 @@ import {
   texture,
   pixels,
 } from '../../support/game.ts'
+
+test('themed destinations cover every drill once and keep their station shortcuts', () => {
+  const groups = get('destinations').querySelectorAll('[role="group"]')
+  const names = Array.from(groups, (group) => {
+    const label = get(group.getAttribute('aria-labelledby')!).textContent
+    const buttons = group.querySelectorAll<HTMLButtonElement>('button')
+    return [label, Array.from(buttons, (button) => {
+      const zone = Number(button.dataset.zone)
+      expect(button.querySelector('kbd')?.textContent).toBe(shortcuts[zone])
+      return stations[zone].name
+    })]
+  })
+  expect(names).toEqual([
+    ['Stamina', ['Climbing', 'Swimming', 'Gliding', 'Riding']],
+    ['On foot', ['Movement', 'Terrain', 'Traversal']],
+    ['Exploration', ['Interactions', 'Objects', 'Fishing', 'Sailing']],
+    ['Swordplay', ['Grass', 'Dummies']],
+    ['Combat', ['Monsters', 'Shield range', 'Items', 'Last Stand']],
+  ])
+  expect(get('destinations').querySelectorAll('button')).toHaveLength(stations.length - 1)
+})
 
 test('all stations have working controls, a pause map and clickable destinations', () => {
   for (const [i] of stations.entries()) {

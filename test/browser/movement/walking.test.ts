@@ -1,7 +1,7 @@
 import { test, assert } from 'vitest'
 import {
   at,
-  gliderField,
+  lake,
   stations,
   stationAt,
   nests,
@@ -163,7 +163,7 @@ test('all stations, monster nests and open tiles are reachable from the center o
   for (const [x, y] of nests)
     assert.ok(seen.has(Math.round(x / tile) * tile + ',' + Math.round(y / tile) * tile))
   for (let x = -halfWidth; x <= halfWidth; x += tile)
-    for (let y = -halfHeight; y <= gliderField.bottom; y += tile)
+    for (let y = -halfHeight; y <= lake.bottom; y += tile)
       if (canStand(x, y)) assert.ok(seen.has(x + ',' + y), 'unreachable cell at ' + x + ',' + y)
 })
 
@@ -221,7 +221,7 @@ test('free walk respects flag posts, residents and their next step', () => {
   w.release('right')
   w.press('up', 'north')
   w.advance(0.5, true, [])
-  assert.deepEqual(w.position, { x: 2 * tile, y: -21 })
+  assert.deepEqual(w.position, { x: 2 * tile, y: -53 })
   for (const a of [{ ...at(1, 0) }, { ...at(2, 0), destination: at(1, 0) }]) {
     w.reset()
     w.press('right', 'east')
@@ -295,11 +295,11 @@ test('free walk slides along a wall when only one axis is blocked', () => {
   w.advance(2 * walkTime, false, [])
   w.release('right')
   w.press('up', 'north')
-  w.advance(16 / 60, false, [])
+  w.advance(48 / 60, false, [])
   w.press('right', 'east')
   w.advance(9 / 60, false, [])
   assert.closeTo(w.position.x, 2 * tile + 9 * Math.SQRT1_2, 1e-6)
-  assert.equal(w.position.y, -21)
+  assert.equal(w.position.y, -53)
 })
 
 test('rounded 60 Hz timestamps do not produce alternating stopped and double steps', () => {

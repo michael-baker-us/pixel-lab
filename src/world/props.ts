@@ -31,27 +31,27 @@ export const prompts: Partial<Record<PropKind, string>> = {
 }
 const props: [PropKind, number, number][] = [
   ['dummy', -14, 0],
-  ['dummy', -17, -1],
-  ['dummy', -17, 2],
-  ['dummy', -12, -2],
+  ['dummy', -20, -3],
+  ['dummy', -19, 1],
+  ['dummy', -15, -3],
   ['shooter', 17, 0],
-  ['shooter', 16, -2],
-  ['shooter', 16, 2],
-  ['guide', -12, -9],
-  ['sign', -16, -9],
-  ['chest', -14, -11],
-  ['switch', -9, -10],
-  ['gate', -11, -12],
-  ['block', 0, -10],
-  ['block', -3, -9],
-  ['pot', 2, -9],
-  ['pot', 3, -11],
-  ['pot', -2, -12],
+  ['shooter', 20, -3],
+  ['shooter', 20, 2],
+  ['guide', -12, -21],
+  ['sign', -16, -20],
+  ['chest', -12, -25],
+  ['switch', -7, -22],
+  ['gate', -11, -23],
+  ['block', -11, -10],
+  ['block', -16, -9],
+  ['pot', -9, -9],
+  ['pot', -5, -11],
+  ['pot', -14, -12],
   ['target', 16, 9],
-  ['target', 17, 7],
-  ['target', 17, 11],
+  ['target', 20, 7],
+  ['target', 20, 12],
   ['pot', 14, 7],
-  ['pot', 14, 11],
+  ['pot', 14, 12],
 ]
 export function fixtures(): Prop[] {
   return props.map(([kind, x, y]) => ({
@@ -67,6 +67,6 @@ export function fixtures(): Prop[] {
   }))
 }
 export const plates = [
-  { x: 0, y: -192 },
-  { x: -48, y: -176 },
+  { x: -176, y: -192 },
+  { x: -256, y: -176 },
 ]

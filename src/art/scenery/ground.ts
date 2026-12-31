@@ -1,3 +1,4 @@
+import { waterfront } from '../areas/lake.ts'
 import { ridingGround } from '../areas/riding.ts'
 import { court } from '../areas/laststand.ts'
 import { airfield } from '../areas/glider.ts'
@@ -7,7 +8,7 @@ import { Art, random } from '../pixel.ts'
 import { C } from '../palette.ts'
 import { flower, foliage, stone } from './grove.ts'
 import { fence } from './village.ts'
-import { halfWidth as W, halfHeight as H, gliderField, obstacles } from '../../world/map.ts'
+import { halfWidth as W, halfHeight as H, lake, obstacles } from '../../world/map.ts'
 
 // Low stone edging. All floor marks, including arrows, are painted at native resolution.
 function edging(p: Art, x: number, y: number, length: number) {
@@ -97,8 +98,8 @@ function compass(p: Art) {
   }
 }
 
-// Room for the camera below the landing field on tall touch screens.
-export const forestBottom = gliderField.bottom + 272
+// Room for the camera below the lake on tall touch screens.
+export const forestBottom = lake.bottom + 272
 export function ground() {
   const p = new Art(W * 2, H + forestBottom, W, H)
   const rand = random(41)
@@ -115,10 +116,10 @@ export function ground() {
       }
     }
   }
-  p.rect(-143, -58, 286, 264, C.v)
+  p.rect(-143, -72, 286, 288, C.v)
   // Sand ring, grassy practice plot and a slalom below the bridge.
-  for (let y = -53; y <= 203; y++) {
-    const r = Math.max(0, Math.abs(y + 4) - 34)
+  for (let y = -72; y <= 215; y++) {
+    const r = Math.max(0, Math.abs(y + 16) - 48)
     const taper = Math.ceil(r / 3) * 2
     if (y < 40) {
       for (const [pad, color] of [
@@ -136,7 +137,7 @@ export function ground() {
       p.rect(-136 + inset, y, 272 - 2 * inset, 1, C.v)
     }
   }
-  for (let y = -52; y < 203; y += 6)
+  for (let y = -71; y < 215; y += 6)
     for (let x = -140; x < 140; x += 7) {
       const a = x + Math.floor(rand() * 4),
         b = y + Math.floor(rand() * 4)
@@ -146,10 +147,10 @@ export function ground() {
       else if (rand() < 0.5) p.stamp(a, b, ['..p', 'p..'], C)
     }
   for (const x of [-124, -91, -55]) {
-    for (const y of [-22, 3, 27]) p.stamp(x, y, ['..ss..', 'ss..ss'], C)
+    for (const y of [-48, -22, 3, 27]) p.stamp(x, y, ['..ss..', 'ss..ss'], C)
   }
   // Straight approach and stone landing at the center.
-  for (let y = -48; y <= 108; y += 8)
+  for (let y = -72; y <= 108; y += 8)
     for (let x = -16; x < 16; x += 8) {
       p.rect(x, y, 8, 8, C.s)
       p.rect(x, y, 7, 7, C.f)
@@ -216,18 +217,15 @@ export function ground() {
       )
   }
   for (const d of [-1, 1]) {
-    edging(p, d < 0 ? -144 : 24, -50, 120)
+    edging(p, d < 0 ? -144 : 24, -74, 120)
     const rail = fence(7).canvas
     p.ctx.drawImage(rail, d < 0 ? -141 : 29, 34)
-    for (const x of [32, 128]) {
-      for (const y of [-29, 37]) pennant(p, x * d, y, d < 0 ? 'red' : 'green')
-    }
     for (let i = 0; i < 15; i++) {
       flower(p, d * (33 + Math.floor(rand() * 96)), 94 + Math.floor(rand() * 7), i % 4)
-      flower(p, d * (20 + Math.floor(rand() * 110)), 199 + Math.floor(rand() * 5), i % 4)
+      flower(p, d * (20 + Math.floor(rand() * 110)), 211 + Math.floor(rand() * 5), i % 4)
     }
     for (const x of [21, 25, 136])
-      for (const y of [-26, 25]) {
+      for (const y of [-58, 25]) {
         flower(p, x * d, y + Math.floor(rand() * 6), d < 0 ? 2 : 1)
       }
     pennant(p, 32 * d, 105, 'blue')
@@ -237,12 +235,16 @@ export function ground() {
     }
   }
   annex(p)
+  for (const d of [-1, 1])
+    for (const x of [32, 128])
+      for (const y of [-61, 37]) pennant(p, x * d, y, d < 0 ? 'red' : 'green')
   court(p)
   ridingGround(p)
   p.stamp(-4, -35, ['...h...', '..hhh..', '.hhhhh.', 'hhhhhhh', '..hhh..', '..hhh..'], C)
-  edging(p, -144, 204, 288)
+  edging(p, -144, 214, 288)
   outdoors(p)
   airfield(p)
+  waterfront(p)
   for (const { x, y } of obstacles) {
     p.oval(x, y + 2, 8, 4, C.g)
     p.ctx.drawImage(stone(0).canvas, x - 8, y - 12)

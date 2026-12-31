@@ -48,9 +48,31 @@
 
 #destinations {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  align-content: center;
+  gap: 8px;
   margin: 14px auto 0;
+}
+.areaGroup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.areaGroup h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1;
+}
+.areaGroup h2::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.3;
 }
 #destinations button {
   padding: 6px 10px;
@@ -125,7 +147,7 @@
   margin: 0;
 }
 #guide .chart {
-  width: min(100% - 6px, max(198px, (100dvh - 542px) * 0.46));
+  width: min(100% - 6px, 210px);
 }
 #destinations button {
   min-height: 42px;
@@ -175,9 +197,9 @@
     width: min(100% - 6px, max(240px, calc(140dvh - 580px)));
   }
 }
-@media (max-height: 510px) {
+@media (max-height: 709px), (max-width: 359px) {
   #guide .chart {
-    width: calc(100% - 6px);
+    width: min(100% - 6px, 228px);
     margin: 12px auto 0;
   }
   #guide {
@@ -217,22 +239,77 @@
     max-height: calc(100dvh - 58px);
   }
 }
-/* Keep the taller atlas and the last row of destinations together on laptops and phones. */
-@media (min-height: 511px) and (max-height: 980px) {
+/* Keep the shoreline and its destinations visible together in the side panel. */
+@media (min-width: 360px) and (min-height: 710px) {
+  #menu:has(#guide:not([hidden])) {
+    width: min(484px, 100vw - 32px);
+  }
+  #guide:not([hidden]) {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    column-gap: 12px;
+  }
+  .areaHeading {
+    grid-column: 1 / -1;
+  }
   #guide .chart {
-    width: min(100% - 6px, max(180px, (100dvh - 462px) * 0.46));
+    width: min(100% - 6px, max(147px, (100dvh - 146px) * 0.36));
   }
   .chart button {
-    width: 25px;
-    height: 25px;
-    font-size: 20px;
+    width: clamp(20px, 5vw, 25px);
+    height: clamp(20px, 5vw, 25px);
+    font-size: 19px;
+  }
+  #destinations {
+    gap: 6px;
+    margin: 0;
+  }
+  .areaGroup {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  #destinations button {
+    min-height: clamp(30px, (100dvh - 310px) / 17, 43px);
+    padding: 2px 7px;
+    font-size: clamp(19px, 5vw, 23px);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 430px) and (min-height: 710px) {
+  #guide:not([hidden]) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 7px;
+  }
+}
+
+/* Keep all five groups within reach on a short laptop or phone display. */
+@media (max-height: 809px) {
+  #guide .areaHeading {
+    margin-bottom: 6px;
+  }
+  #guide h1 {
+    font-size: clamp(21px, 6.5vw, 27px);
+    margin: 0;
   }
   #destinations {
     gap: 4px;
-    margin-top: 10px;
+  }
+  .areaGroup {
+    gap: 2px;
+  }
+  .areaGroup h2 {
+    font-size: 18px;
   }
   #destinations button {
-    min-height: 36px;
-    padding: 4px 7px;
+    padding-block: 1px;
+    font-size: 20px;
+  }
+  #destinations kbd {
+    line-height: 19px;
+  }
+}
+@media (min-width: 360px) and (min-height: 710px) and (max-height: 809px) {
+  #destinations button {
+    min-height: clamp(26px, (100dvh - 253px) / 17, 33px);
   }
 }

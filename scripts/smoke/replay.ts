@@ -69,6 +69,8 @@ export async function replayInputs(browser: Browser) {
   await replay.clock.runFor(500)
   assert.equal(await replay.locator('#hearts').getAttribute('aria-label'), '2.5 of 3 hearts')
   await replay.clock.runFor(1400)
+  assert.match(await replay.locator('#readout').innerText(), /Recovering.*Wait to swim/)
+  await replay.clock.runFor(1200)
   assert.match(await replay.locator('#readout').innerText(), /Shore.*0 \/ 3 rings/)
   assert.equal(await replay.locator('#hearts').getAttribute('aria-label'), '2.5 of 3 hearts')
   await replay.keyboard.down('ArrowRight')

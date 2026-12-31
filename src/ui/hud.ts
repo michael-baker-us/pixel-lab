@@ -2,7 +2,7 @@ import { maxHp } from '../combat/laststand.ts'
 import type { setupIntro } from './intro.ts'
 import type { Adventure } from '../combat/adventure.ts'
 import { icons, hearts } from '../art/icons.ts'
-import { outdoorActivity, feathers, horseshoes, paddock, onSummit } from '../world/map.ts'
+import { outdoorActivity, feathers, horseshoes, paddock, onSummit, marina, fishingPier } from '../world/map.ts'
 import type { Walker } from '../movement/walker.ts'
 import { get } from './dom.ts'
 
@@ -26,7 +26,7 @@ export function setupHud(player: Walker, adventure: Adventure, intro: ReturnType
   refreshIcons()
 
   function updateButtons() {
-    const busy = player.mounted || !!player.flight || onSummit(player.position) || !!outdoorActivity(player.position) || player.action?.kind === 'fall'
+    const busy = player.onWater || player.mounted || !!player.flight || onSummit(player.position) || !!outdoorActivity(player.position) || player.action?.kind === 'fall'
     strike.toggleAttribute('disabled', busy)
     rollButton.toggleAttribute('disabled', busy && !player.mounted)
     const rollLabel = player.mounted ? 'Brake' : 'Roll'
@@ -47,12 +47,20 @@ export function setupHud(player: Walker, adventure: Adventure, intro: ReturnType
       const trial = zone === 14 && !field.held
       const boss = adventure.trial
       const fighting = !!boss.target
-      if (riding) {
-        const count = player.shoes.size
+      const fishing = zone === 16 && !field.held
+      const sailing = zone === 17 && !field.held
+      const atPier = fishing && player.nearDock(fishingPier)
+      const atMarina = sailing && player.nearDock(marina)
+      if (fishing) status = atPier ? player.fishing.status : 'Walk to the fishing pier'
+      else if (sailing) status = player.boat?.status ?? (atMarina ? 'Board the sailboat' : 'Walk to the sailboat')
+      else if (riding) {
+        const count = field.pickups.collected.size
         const gait = player.running ? 'Gallop' : player.moving ? 'Trot' : player.gallop.spurs < 1 ? 'Resting' : 'Mounted'
         if (!player.mounted) status = player.nearHorse ? 'Ready to ride' : 'Walk up to the horse'
         else if (player.position.y >= paddock.south && Math.abs(player.position.x - paddock.gate) <= 24)
           status = 'Dismount to leave'
+        else if (horseshoes.some((shoe) => field.pickups.collected.get(shoe)))
+          status = gait + ' · +1 spur · ' + count + ' / ' + horseshoes.length
         else status = count === horseshoes.length ? 'All horseshoes collected!' :
           gait + ' · ' + count + ' / ' + horseshoes.length + ' horseshoes'
       } else if (trial) {
@@ -74,14 +82,18 @@ export function setupHud(player: Walker, adventure: Adventure, intro: ReturnType
         status = 'Recovering · Wait to grip vines'
       if (readout.hidden === Boolean(status)) readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
-      const canUse = riding || (trial && !fighting) || gliding || field.held || [6, 7, 9, 10].includes(zone)
-      use.toggleAttribute('disabled', riding ? !player.mounted && !player.nearHorse :
+      const canUse = fishing || sailing || riding || (trial && !fighting) || gliding || field.held || [6, 7, 9, 10].includes(zone)
+      use.toggleAttribute('disabled', fishing ? !atPier || player.fishing.phase === 'caught' :
+        sailing ? !player.boat && !atMarina :
+        riding ? !player.mounted && !player.nearHorse :
         gliding && (player.flight ? player.winded : onSummit(player.position)))
       const canCycle = zone === 10 && !field.held
       if (use.hidden === canUse) use.hidden = !canUse
       if (cycle.hidden === canCycle) cycle.hidden = !canCycle
       if (canUse) {
-        const text = riding ? (player.mounted ? 'Dismount' : 'Mount') :
+        const text = fishing ? (player.fishing.active ? 'Reel' : 'Cast') :
+          sailing ? (player.boat ? 'Dock' : 'Board') :
+          riding ? (player.mounted ? 'Dismount' : 'Mount') :
           trial ? 'Fight' : gliding ? player.gliderLabel : field.label(player.position, player.facing)
         if (useLabel.textContent !== text) useLabel.textContent = text
       }

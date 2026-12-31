@@ -136,12 +136,12 @@ export class Practice {
         this.say(
           p.active
             ? 'Mira · Flip the brass switch to open the north gate.'
-            : 'Mira · The red chest is yours. Try the pots next door!',
+            : 'Mira · The red chest is yours. Try the pots down south!',
           3.5,
         )
         break
       case 'sign':
-        this.say('Chest and gate to the northeast · Pots farther east', 3)
+        this.say('Chest and gate to the northeast · Pots to the south', 3)
         break
       case 'chest':
         if (p.active) {
@@ -173,7 +173,7 @@ export class Practice {
         const y = p.y + (Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy) * 16)
         if (
           stationAt({ x, y }) !== 7 ||
-          y > -112 ||
+          y < -208 ||
           !openGround(x, y) ||
           this.solid.some((o) => o.x === x && o.y === y)
         ) {

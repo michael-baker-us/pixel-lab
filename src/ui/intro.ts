@@ -32,9 +32,17 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
     move('Walk off any edge · Steer'),
     ['E', 'Open', 'Open / fold · Feather +1/3 stamina'],
   ],
+  Fishing: [
+    ['E', 'Cast', 'Cast from the pier · Watch the float'],
+    ['E', 'Reel', 'Reel when ! appears · Catch three'],
+  ],
+  Sailing: [
+    ['E', 'Board', 'Board · Use Dock to return'],
+    move('Steer to the gold buoy'),
+  ],
   Riding: [
     ['E', 'Mount', 'Mount / dismount by the horse'],
-    ['Shift', 'B', 'Tap to gallop · One spur per tap'],
+    ['Shift', 'B', 'Tap to gallop · Horseshoe +1 spur'],
   ],
   'Last Stand': [
     ['E', 'Fight', 'Fight the wisp · Fall to duel'],
@@ -49,7 +57,7 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
 
 const ridingLesson: Lesson = [
   ['Shift', 'B', 'Tap to gallop · Repeat on green'],
-  ['C', 'Brake', 'End the gallop early'],
+  ['C', 'Brake', 'Stop early · Horseshoe +1 spur'],
 ]
 
 export function setupIntro() {

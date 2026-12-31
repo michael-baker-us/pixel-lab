@@ -2,7 +2,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { Cue } from '../../src/audio/sounds.ts'
 import { Adventure } from '../../src/combat/adventure.ts'
-import { rings, stations } from '../../src/world/map.ts'
+import { at, rings, stations } from '../../src/world/map.ts'
 import { play } from '../support/play.ts'
 
 test('a slash hits a training dummy once, a spin hits again, and reach is tunable', () => {
@@ -53,14 +53,14 @@ test('guide, switch, chest and arena resets keep each yard independent', () => {
   const west = { x: -1, y: 0 }
   a.use(stations[6], 'west', west)
   assert.match(a.practice.message, /Mira/)
-  const chest = { x: -208, y: -176 }
+  const closed = () => a.practice.solid.some((o) => o.kind === 'gate')
+  assert.ok(closed())
+  a.use(at(-6, -22), 'west', west)
+  assert.ok(!closed())
+  const chest = at(-11, -25)
   a.use(chest, 'west', west)
   a.use(chest, 'west', west)
   assert.equal(a.gems, 3)
-  const closed = () => a.practice.solid.some((o) => o.kind === 'gate')
-  assert.ok(closed())
-  a.use({ x: -128, y: -160 }, 'west', west)
-  assert.ok(!closed())
   a.reset(7)
   assert.ok(!closed())
   a.reset(6)
@@ -68,7 +68,7 @@ test('guide, switch, chest and arena resets keep each yard independent', () => {
 })
 test('the shared action follows the prompt when both a crate and pot are within reach', () => {
   const a = new Adventure()
-  const player = { x: 16, y: -144 }
+  const player = at(-10, -9)
   assert.equal(a.practice.label(player, 'north'), 'Push')
   a.use(player, 'north', { x: 0, y: -1 })
   assert.equal(a.practice.props.find((p) => p.kind === 'block')!.y, -176)
@@ -85,9 +85,9 @@ test('push a crate onto a plate, throw a pot and restore the objects', () => {
   const a = new Adventure()
   const north = { x: 0, y: -1 }
   a.use(stations[7], 'north', north)
-  a.use({ x: 0, y: -160 }, 'north', north)
+  a.use(at(-11, -10), 'north', north)
   assert.match(a.practice.message, /1 \/ 2/)
-  const p = { x: 16, y: -144 }
+  const p = at(-10, -9)
   const east = { x: 1, y: 0 }
   a.use(p, 'east', east)
   assert.ok(a.practice.held)
@@ -97,7 +97,7 @@ test('push a crate onto a plate, throw a pot and restore the objects', () => {
   assert.ok(a.practice.shards.length)
   assert.ok(!a.practice.held)
   a.reset(7)
-  assert.ok(a.practice.solid.some((o) => o.x === 32 && o.y === -144))
+  assert.ok(a.practice.solid.some((o) => o.x === -144 && o.y === -144))
 })
 test('bow, bomb and returning boomerang each hit the first target exactly once', () => {
   const p = stations[10]

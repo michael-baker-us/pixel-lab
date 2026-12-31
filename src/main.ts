@@ -94,15 +94,14 @@ function start(game: Phaser.Scene) {
       const dt = elapsed * (field.tuning.slow ? 0.25 : 1)
       time += dt
       player.speed = field.tuning.speed
-      const collected = player.shoes.size
       const spurs = player.gallop.spurs
       // The gallop has a short pair of hoof beats followed by a longer suspension.
       const beat = player.running ? 3 : 4
       const step = player.stride < beat
       const finished = player.advance(dt, controls.running(), field.solid)
-      if (player.shoes.size > collected) sound('pickup')
-      else if (player.mounted && player.moving && (player.gallop.spurs < spurs || (player.stride < beat) !== step))
+      if (player.mounted && player.moving && (player.gallop.spurs < spurs || (player.stride < beat) !== step))
         sound('hoof')
+      if (finished === 'guard' || finished === 'pickup') sound(finished)
       hud.updateButtons()
       field.dodging = player.action?.kind === 'roll' || player.action?.kind === 'jump'
       if (adventure.health > 0) {

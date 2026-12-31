@@ -1,4 +1,4 @@
-import { hay, paddock, saddle, track, type Facing } from '../../world/map.ts'
+import { northYards, hay, paddock, saddle, track, type Facing } from '../../world/map.ts'
 import { maxSpurs } from '../../movement/riding.ts'
 import type { Pose } from '../../world/residents.ts'
 import { cloakAndHead } from '../traveler/body.ts'
@@ -12,14 +12,13 @@ export function ridingGround(p: Art) {
   const width = east - west + 16
   p.rect(west - 8, north - 12, width, south - north + 22, C.v)
   // The footpath from Interactions enters at the southwest corner.
-  const pathEnd = -213
+  const pathEnd = northYards.north + 5
   p.rect(gate - 24, south, 48, pathEnd - south, C.s)
   p.rect(gate - 20, south, 40, pathEnd - south, C.f)
   for (let y = south + 15; y < pathEnd - 4; y += 8)
     for (let x = gate - 18; x < gate + 16; x += 6)
       p.stamp(x + Math.floor(rand() * 4), y + Math.floor(rand() * 6), ['..s.', 's...'], C)
-  for (const y of [south + 72, south + 176])
-    p.stamp(gate - 5, y, ['....bbb....','...bbbbb...','..bb...bb..','.bb.....bb.','bb.......bb'], C)
+  p.stamp(gate - 5, south + 18, ['....bbb....','...bbbbb...','..bb...bb..','.bb.....bb.','bb.......bb'], C)
 
   // Draw the dirt around the same centerline the horse follows on a loose rein.
   const { left, right, y: middle, radius } = track

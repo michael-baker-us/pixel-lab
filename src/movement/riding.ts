@@ -1,3 +1,4 @@
+import { Recovery } from './stamina.ts'
 import { track, type Point } from '../world/map.ts'
 
 // A burst lasts ten grid steps. The last few strides accept the next tap
@@ -7,6 +8,7 @@ const chainWindow = 28
 export const maxSpurs = 3
 
 export class Gallop {
+  private readonly recovery = new Recovery({ pause: 0.4, exhaustedPause: 1.2, secondsPerUnit: 1 })
   spurs = maxSpurs
   private remaining = 0
   private requested = false
@@ -45,6 +47,7 @@ export class Gallop {
     this.pace = this.speed
     if (this.requested) {
       this.spurs--
+      this.recovery.pauseAfter(this.spurs < 1)
       this.remaining += burst
       this.requested = false
     }
@@ -52,8 +55,13 @@ export class Gallop {
     else this.recover(seconds)
   }
 
+  refill() {
+    this.spurs = Math.min(maxSpurs, this.spurs + 1)
+    if (this.active) this.recovery.pauseAfter(false)
+  }
+
   recover(seconds: number) {
-    if (this.spurs < maxSpurs) this.spurs = Math.min(maxSpurs, this.spurs + seconds / 0.7)
+    if (this.spurs < maxSpurs) this.spurs = Math.min(maxSpurs, this.spurs + this.recovery.advance(seconds))
   }
 }
 

@@ -58,7 +58,7 @@ test('crossing the pond twice spends a ring once and finishes the rescue on shor
   frames(30)
   expect(text('readout')).toContain('Recovering')
   expect(get('hearts').getAttribute('aria-label')).toBe('2.5 of 3 hearts')
-  frames(90)
+  frames(156)
   expect(text('readout')).toContain('Shore · 0 / 3')
 })
 
@@ -88,7 +88,7 @@ test('the berry disappears, then a depleted climber falls, flinches and regains 
   frames(18)
   expect(text('readout')).toContain('Wait to grip')
   expect(get('hearts').getAttribute('aria-label')).toBe('2.5 of 3 hearts')
-  frames(80)
+  frames(156)
   expect(text('readout')).toContain('flags')
 })
 
@@ -97,7 +97,7 @@ test('roll, jump, water and reeds use their own movement and action poses', () =
   press('ArrowRight', 30)
   expect(text('readout')).toContain('Shallows')
   const shallows = pixels('traveler')
-  press('ArrowRight', 150)
+  press('ArrowRight', 245)
   expect(text('readout')).toContain('Reeds')
   expect(pixels('traveler')).not.toBe(shallows)
   area(0)
@@ -171,7 +171,7 @@ test('static props reuse their pixels and invalidate on interaction and palette 
 
 test('an opened gate changes depth and standing guard reflects a bolt', () => {
   area(6)
-  press('ArrowRight', 16)
+  press('ArrowRight', 64)
   press('ArrowUp', 1)
   press('KeyE')
   expect(text('readout')).toContain('gate opened')

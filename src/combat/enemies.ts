@@ -31,7 +31,7 @@ export function moveEnemy(e: Enemy, dx: number, dy: number, residents: Occupant[
     if (
       dest.x > -41 ||
       dest.x < -133 ||
-      Math.abs(dest.y) >= 38 ||
+      dest.y <= -62 || dest.y >= 38 ||
       !clear(dest) ||
       residents.some((other) => distance(other, dest) < 12)
     )

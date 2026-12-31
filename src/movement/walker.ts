@@ -1,7 +1,9 @@
+import { Fishing } from '../world/fishing.ts'
+import { Sailing } from './sailing.ts'
 import { Flight, landingResult, takeoffEdge } from './glider.ts'
-import { Gallop, followTrack } from './riding.ts'
+import { Gallop, followTrack, maxSpurs } from './riding.ts'
 import { direction } from '../world/residents.ts'
-import { refillStamina, StaminaPickups } from './stamina.ts'
+import { Recovery, refillStamina, StaminaPickups } from './stamina.ts'
 import type Phaser from 'phaser'
 import {
   canStand,
@@ -14,8 +16,9 @@ import {
   summit,
   onSummit,
   saddle,
+  fishingPier,
+  marina,
   ridingGate,
-  horseshoes,
   spawn,
   stations,
   tile,
@@ -43,7 +46,9 @@ export class Walker {
   horse = { ...saddle, facing: 'east' as Facing }
   mounted = false
   gallop = new Gallop()
-  readonly shoes = new Set<Point>()
+  private readonly recovery = new Recovery({ pause: 0.3, exhaustedPause: 0.75, secondsPerUnit: 1.8 })
+  fishing = new Fishing()
+  boat?: Sailing
   flight?: Flight
   landing = ''
   readonly pickups: StaminaPickups
@@ -93,8 +98,9 @@ export class Walker {
     this.mounted = false
     this.gallop = new Gallop()
     this.horse = { ...saddle, facing: 'east' }
-    this.shoes.clear()
     this.flight = undefined
+    this.boat = undefined
+    this.fishing = new Fishing()
     this.landing = ''
     this.shore = stations[12]
     this.pickups.collected.clear()
@@ -104,12 +110,38 @@ export class Walker {
     this.aim = directions[facing]
     this.sync()
   }
+  get onWater() {
+    return !!this.boat || this.fishing.active
+  }
+
+  nearDock(dock: Point) {
+    return Math.hypot(this.position.x - dock.x, this.position.y - dock.y) <= 28
+  }
+
+  useDock(fish: boolean) {
+    const dock = fish ? fishingPier : marina
+    if (!this.boat && !this.nearDock(dock)) return
+    this.position = { ...dock }
+    this.facing = 'south'
+    this.aim = directions.south
+    this.queuedAction = undefined
+    this.sync()
+    if (fish) return this.fishing.use()
+    if (this.boat) this.boat = undefined
+    else {
+      this.boat = new Sailing()
+      this.position = this.boat.position
+    }
+    return 'sail'
+  }
+
   get nearHorse() {
     return Math.hypot(this.position.x - this.horse.x, this.position.y - this.horse.y) <= 36
   }
 
   ride() {
     if (this.mounted) {
+      this.pickups.collected.clear()
       // Park on a whole tile so changing movement modes never strands the rider.
       const cell = toWorld(toTile(this.position))
       this.horse = { ...cell, facing: this.facing }
@@ -133,7 +165,7 @@ export class Walker {
   }
 
   switchMode(mode: Mode, actors: Occupant[]) {
-    if (mode === this.mode || this.action || this.flight) return
+    if (mode === this.mode || this.action || this.flight || this.onWater) return
     if (mode === 'grid') {
       const nearest = nearestTile(this.position, this.obstacles(actors))
       if (!nearest) return
@@ -153,7 +185,7 @@ export class Walker {
   }
 
   maneuver(kind: 'jump' | 'roll', actors: Occupant[]) {
-    if (this.mounted || this.flight || onSummit(this.position) || this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
+    if (this.onWater || this.mounted || this.flight || onSummit(this.position) || this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
     if (this.destination) {
       this.queuedAction = kind
       return true
@@ -214,6 +246,7 @@ export class Walker {
     this.position = p
     if (flight.height > 1e-8) return
     this.pickups.collected.clear()
+    this.recovery.pauseAfter(this.winded)
     const crash = flight.hardLanding || this.winded
     this.landingTime = 1.5
     this.landing = crash ? 'Hard landing!' : landingResult(p)
@@ -230,6 +263,7 @@ export class Walker {
       if (this.pickups.collected.size) this.pickups.collected.clear()
       return
     }
+    this.recovery.pauseAfter(false)
     // Remember a dry, grid-aligned landing even if the movement mode changes mid-swim.
     if (swimming && outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
     // A pickup on the last step or stroke takes priority over exhaustion.
@@ -244,6 +278,7 @@ export class Walker {
     if (this.stamina > 1e-8) return
     this.stamina = 0
     this.winded = true
+    this.recovery.pauseAfter(true)
     this.queuedAction = undefined
     this.sync()
     if (swimming) {
@@ -277,7 +312,7 @@ export class Walker {
     }
   }
   private recoverStamina(seconds: number) {
-    this.stamina += seconds / 1.25
+    this.stamina += this.recovery.advance(seconds)
     if (this.stamina >= 1 - 1e-8) {
       this.stamina = 1
       this.winded = false
@@ -285,6 +320,19 @@ export class Walker {
   }
 
   advance(seconds: number, run: boolean, actors: Occupant[]) {
+    if (this.fishing.active) return this.fishing.advance(seconds)
+    if (this.boat) {
+      this.ticks += seconds * 60
+      let cue
+      while (this.ticks >= 1 - 1e-8) {
+        this.ticks--
+        const { face, held } = this.steering.next(this.position, this.facing, false)
+        if (face) this.facing = face
+        const aim = face ? aimFor(face, held, 'free') : { x: 0, y: 0 }
+        cue = this.boat.step(aim) ?? cue
+      }
+      return cue
+    }
     this.actors = this.obstacles(actors)
     if (!this.mounted) this.gallop.recover(seconds)
     // Keep the result legible if the last steering key is still held on touchdown.
@@ -341,8 +389,7 @@ export class Walker {
       if (this.mounted) this.gallop.tick(this.moving, 1 / tickRate)
       if (this.moving) {
         if (this.mounted) {
-          for (const shoe of horseshoes)
-            if (Math.hypot(this.position.x - shoe.x, this.position.y - shoe.y) <= 14) this.shoes.add(shoe)
+          if (this.gallop.spurs < maxSpurs && this.pickups.collectShoe(this.position)) this.gallop.refill()
         } else this.spendStamina(old, moved)
         if (this.action) break
         const cycle = this.mounted ? 3 * tile : 2 * tile

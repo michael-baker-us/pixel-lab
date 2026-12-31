@@ -1,4 +1,5 @@
 import { ember, maxHp, radius, type Dodge, type Trial } from '../../combat/laststand.ts'
+import { northYards } from '../../world/map.ts'
 import { ranger } from '../traveler/body.ts'
 import { travelerPose } from '../../world/residents.ts'
 import { Art, random } from '../pixel.ts'
@@ -7,17 +8,25 @@ import { C } from '../palette.ts'
 // A broken gold ring and a pair of ember banners mark the north court.
 export function court(p: Art) {
   p.ctx.save()
-  p.ctx.translate(192, ember.y)
+  const { width, north, south, center } = northYards
+  const w = width / 2, h = (south - north) / 2
+  p.ctx.translate(center, ember.y)
   const rand = random(59)
-  for (const d of [0, 2, 4]) p.rect(-108 + d, -76 + d, 216 - 2 * d, 152 - 2 * d, [C.k, C.y, C.n][d / 2])
-  for (let y = -72; y < 72; y += 16)
-    for (let x = -104; x < 104; x += 16) {
+  for (const d of [0, 2, 4]) p.rect(-w - 4 + d, -h - 4 + d, 2 * (w + 4 - d), 2 * (h + 4 - d), [C.k, C.y, C.n][d / 2])
+  for (let y = -h; y < h; y += 16)
+    for (let x = -w; x < w; x += 16) {
       p.rect(x, y, 15, 15, C.q)
       p.rect(x, y, 15, 1, C.j)
       p.rect(x + 1 + Math.floor(rand() * 9), y + Math.floor(rand() * 10) + 3, 4, 1, C.n)
     }
-  for (let y = 64; y < 128; y += 8)
-    for (let x = -24; x < 24; x += 8) {
+  // Carry the central crossing through the gold border on the west side.
+  for (let y = -24; y < 24; y += 8) {
+    p.rect(-w - 4, y, 8, 8, C.s)
+    p.rect(-w - 4, y, 7, 7, C.f)
+  }
+  const entry = northYards.eastPath - center
+  for (let y = h - 4; y < 124; y += 8)
+    for (let x = entry - 24; x < entry + 24; x += 8) {
       p.rect(x, y, 8, 8, C.b)
       p.rect(x, y, 7, 7, C.f)
     }
@@ -33,8 +42,8 @@ export function court(p: Art) {
       p.line(r, 0, 0, d * r, C.o, 2)
     }
   }
-  for (const x of [-86, 86])
-    for (const y of [-51, 54]) {
+  for (const x of [-136, 136])
+    for (const y of [-59, 67]) {
       p.oval(x, y, 8, 3, C.n)
       p.rect(x - 2, y - 24, 4, 25, C.k)
       p.rect(x - 1, y - 24, 1, 24, C.y)
@@ -106,9 +115,10 @@ export function fieldWisp(p: Art, trial: Trial, t: number) {
 
 // Paint the locked lane or blast radius under the traveler, in court coordinates.
 export function warning(p: Art, trial: Trial) {
-  p.ctx.clearRect(-128, -96, 256, 192)
+  const { width, height } = p.canvas
+  p.ctx.clearRect(-width / 2, -height / 2, width, height)
   const to = trial.target!
-  const x = Math.round(to.x) - 192, y = Math.round(to.y) - ember.y
+  const x = Math.round(to.x) - northYards.center, y = Math.round(to.y) - ember.y
   const hot = trial.progress > 0.75
   if (trial.state.kind === 'aim') {
     const dx = trial.position.x - to.x, dy = trial.position.y - to.y

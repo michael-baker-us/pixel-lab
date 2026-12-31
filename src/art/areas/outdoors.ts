@@ -1,4 +1,4 @@
-import { ladderX, poolRocks, vineRoute } from '../../world/map.ts'
+import { courtEdge, pond, ladderX, poolRocks, vineRoute } from '../../world/map.ts'
 import { Art, random } from '../pixel.ts'
 import { C } from '../palette.ts'
 import { flower, stone } from '../scenery/grove.ts'
@@ -6,11 +6,11 @@ import { flower, stone } from '../scenery/grove.ts'
 export function outdoors(p: Art) {
   const rand = random(179)
   // A short path from the slalom runs between the cliff and the pond.
-  p.rect(-299, 227, 598, 154, C.d)
-  p.rect(-297, 229, 594, 150, C.g)
-  p.rect(-296, 232, 592, 144, C.v)
+  p.rect(-courtEdge - 3, 227, 2 * courtEdge + 6, 154, C.d)
+  p.rect(-courtEdge - 1, 229, 2 * courtEdge + 2, 150, C.g)
+  p.rect(-courtEdge, 232, 2 * courtEdge, 144, C.v)
   for (let i = 0; i < 880; i++) {
-    const x = Math.floor(rand() * 588) - 294,
+    const x = Math.floor(rand() * (courtEdge * 2 - 4)) - courtEdge + 2,
       y = 232 + Math.floor(rand() * 142)
     p.stamp(x, y, i % 3 ? ['p..p', '.pp.'] : ['.l.', 'l.l'], C)
   }
@@ -30,19 +30,19 @@ export function outdoors(p: Art) {
       C,
     )
     for (let i = 0; i < 24; i++) {
-      const x = d * (32 + Math.floor(rand() * 252))
+      const x = d * (32 + Math.floor(rand() * 300))
       flower(p, x, 236 + Math.floor(rand() * 7), i % 4)
       flower(p, x, 368 + Math.floor(rand() * 6), i % 4)
     }
   }
 
   // Broken strata, overhangs and shaded seams give the cliff some depth.
-  p.rect(-296, 264, 256, 69, C.g)
-  p.rect(-296, 264, 256, 65, C.h)
+  p.rect(-courtEdge, 264, courtEdge - 40, 69, C.g)
+  p.rect(-courtEdge, 264, courtEdge - 40, 65, C.h)
   const rock = random(218)
   for (let j = 0; j < 4; j++) {
-    for (let i = 0; i < 16; i++) {
-      const x = i * 16 - 296
+    for (let i = 0; i < (courtEdge - 40) / 16; i++) {
+      const x = i * 16 - courtEdge
       const y = 264 + j * 16
       const light = rand() > 0.55
       const crack = rand() < 0.34
@@ -58,7 +58,7 @@ export function outdoors(p: Art) {
       if (ledge) p.stamp(x + 1, y + 9, ['..tttttt....', '.tffffttttt.', 'tttttttttttb', 'bbbbbbbbb...', '..hhhhhhh...'], C)
     }
     // Stagger the larger slabs across the tile seams.
-    for (let x = -296; x <= -46;) {
+    for (let x = -courtEdge; x <= -46;) {
       const width = Math.min(-40 - x, 13 + Math.floor(rock() * 24))
       const y = 262 + j * 16 + Math.floor(rock() * 5)
       p.rect(x, y, width, 4, C.h)
@@ -69,11 +69,11 @@ export function outdoors(p: Art) {
       x += width
     }
   }
-  for (let x = -294; x < -45; x += 5 + Math.floor(rock() * 9)) {
+  for (let x = -courtEdge + 2; x < -45; x += 5 + Math.floor(rock() * 9)) {
     const y = 325 + Math.floor(rock() * 5)
     p.stamp(x, y, ['.gg..g.', 'glg.glg', 'gllglgg', '.ggggg.', '..ddd..'], C)
   }
-  for (let x = -296; x < -40; x += 8) {
+  for (let x = -courtEdge; x < -40; x += 8) {
     const h = 2 + Math.floor(rand() * 5)
     p.rect(x, 260, 8, h + 6, C.g)
     p.rect(x, 259, 8, h + 4, C.l)
@@ -98,7 +98,7 @@ export function outdoors(p: Art) {
       ],
       C,
     )
-  for (const x of [-285, -257, -246, -218, -150, -66, -58]) {
+  for (const x of [-331, -308, -285, -257, -246, -218, -150, -66, -58]) {
     const h = 5 + Math.floor(rand() * 14)
     p.rect(x, 262, 2, h, C.g)
     for (let y = 264; y < 260 + h; y += 5) p.stamp(x - 2, y, ['gl..lg', 'lg..gl', '.gggg.', '..dg..'], C)
@@ -188,6 +188,7 @@ export function outdoors(p: Art) {
   for (const x of [-280, -259, -70, -53]) flower(p, x, 335, 1)
 
   // Deep water is outlined by a band of sand and a shallow turquoise edge.
+  const width = pond.right - pond.left + 16
   for (let y = 240; y < 368; y++) {
     const cut = Math.max(0, Math.abs(y - 304) - 50)
     const inset = Math.floor(cut / 3) * 3
@@ -200,15 +201,15 @@ export function outdoors(p: Art) {
       [13, C.m],
     ] as const) {
       if (y < 240 + n || y >= 368 - n) continue
-      p.rect(48 + inset + n, y, 224 - 2 * (inset + n), 1, color)
+      p.rect(pond.left - 8 + inset + n, y, width - 2 * (inset + n), 1, color)
     }
   }
   for (let i = 0; i < 76; i++) {
-    const u = 69 + Math.round(rand() * 180),
+    const u = 69 + Math.round(rand() * (width - 44)),
       v = 261 + Math.round(rand() * 85)
     p.stamp(u, v, ['.nn..nn.', 'n..nn..n'], { n: rand() < 0.5 ? C.e : C.c })
   }
-  for (const x of [79, 112, 164, 221, 240]) {
+  for (const x of [79, 112, 164, 221, 240, 287]) {
     const y = x % 2 ? 258 : 348
     p.oval(x, y, 6, 3, C.d)
     p.oval(x, y - 1, 5, 3, C.l)
@@ -277,7 +278,7 @@ export function goldBerry(frame: number) {
   return art
 }
 
-export function pickupCheck() {
+export function pickupCheck(green = false) {
   const art = new Art(12, 8)
   art.stamp(
     0,
@@ -292,7 +293,7 @@ export function pickupCheck() {
       '..kwk......',
       '...k.......',
     ],
-    C,
+    green ? { k: C.d, w: C.p } : C,
   )
   return art
 }

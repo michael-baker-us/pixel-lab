@@ -1,3 +1,4 @@
+import { lakeActivity } from '../art/areas/lake.ts'
 import { goldShoe, horse } from '../art/areas/riding.ts'
 import { ember } from '../combat/laststand.ts'
 import { fieldWisp, warning } from '../art/areas/laststand.ts'
@@ -18,8 +19,11 @@ import {
   feathers,
   updraft,
   rings,
+  northYards,
+  pond,
   horseshoes,
   vineBerry,
+  lake,
   halfHeight,
   halfWidth,
   type Point,
@@ -46,17 +50,17 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   // Ripples share a depth and a two-frame cycle. Draw each body of water
   // as one layer, preserving the alternating phase of the original tiles.
   const river: Point[] = []
-  const pond: Point[] = []
+  const pondRipples: Point[] = []
   for (let y = 60; y <= 82; y += 11)
     for (let x = -halfWidth + 10; x < halfWidth; x += 22) {
       const cx = x + (y % 2) * 9
       if (Math.abs(cx) > 34) river.push({ x: cx, y })
     }
   for (let y = 264; y <= 344; y += 16)
-    for (let x = 80; x <= 248; x += 28)
-      pond.push({ x: x + (y % 32 === 8 ? 8 : 0), y })
+    for (let x = 80; x < pond.right - 12; x += 28)
+      pondRipples.push({ x: x + (y % 32 === 8 ? 8 : 0), y })
 
-  const water = [river, pond].map((tiles, band) => {
+  const water = [river, pondRipples].map((tiles, band) => {
     const left = Math.min(...tiles.map((p) => p.x)) - 6
     const top = tiles[0].y - 3
     const width = Math.max(...tiles.map((p) => p.x)) + 6 - left
@@ -77,7 +81,6 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const pony = new Art(48, 40, 24, 36)
   const steed = scene.add.image(0, 0, texture('horse', () => pony))
   const shoeFrames = [0, 1].map(i => texture('shoe' + i, () => goldShoe(i)))
-  const prizes = horseshoes.map(point => scene.add.image(point.x, point.y - 8, shoeFrames[0]).setDepth(point.y - 2))
   const floats = [false, true].map((done) =>
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
@@ -85,6 +88,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const featherFrames = [0, 1].map((i) => texture('feather' + i, () => goldFeather(i)))
   const shade = texture('plume-shadow', featherShadow)
   const check = texture('pickup-check', pickupCheck)
+  const spurCheck = texture('pickup-check-spur', () => pickupCheck(true))
   function marker(
     point: Point & { shadowY?: number },
     frames: string[],
@@ -92,17 +96,19 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     checkOffset: Point,
     spent?: string[],
   ) {
-    const image = scene.add.image(point.x, point.y - offset, frames[0]).setDepth(point.y - 10)
-    const tick = scene.add.image(point.x + checkOffset.x, point.y, check).setDepth(1000).setVisible(false)
+    const riding = horseshoes.includes(point)
+    const image = scene.add.image(point.x, point.y - offset, frames[0]).setDepth(point.y - (riding ? 2 : 10))
+    const tick = scene.add.image(point.x, point.y, riding ? spurCheck : check).setDepth(1000).setVisible(false)
     const shadow = point.shadowY !== undefined
       ? scene.add.image(point.x, point.shadowY, shade).setDepth(-700)
       : undefined
-    return { point, frames, image, tick, checkOffset, spent, shadow }
+    return { point, frames, image, tick, checkOffset, spent, shadow, riding }
   }
   const markers = [
     ...rings.map((p) => marker(p, floats[0], 2, { x: 0, y: -24 }, floats[1])),
     marker(vineBerry, berries, 8, { x: 0, y: -32 }),
     ...feathers.map((p) => marker(p, featherFrames, 0, { x: 30, y: -38 })),
+    ...horseshoes.map((p) => marker(p, shoeFrames, 8, { x: 23, y: -44 })),
   ]
   // Grass in the same row shares depth. Repaint a row only when a blade
   // is cut, regrows, or changes palette.
@@ -146,8 +152,9 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
 
   const foe = new Art(40, 48, 20, 42)
   const wispImage = scene.add.image(ember.x, ember.y - 18, texture('ember', () => foe)).setDepth(ember.y)
-  const warningArt = new Art(256, 192, 128, 96)
-  const circle = scene.add.image(192, ember.y, texture('warning', () => warningArt)).setDepth(-700)
+  // Include the west entrance and the flare radius outside the last walkable tile.
+  const warningArt = new Art(448, 256, 224, 128)
+  const circle = scene.add.image(northYards.center, ember.y, texture('warning', () => warningArt)).setDepth(-700)
   const air = new Art(64, 72, 32 - updraft.x, 44 - updraft.y)
   const gust = scene.add.image(updraft.x, updraft.y - 8, texture('wind', () => air)).setDepth(-800)
   let windFrame = -1
@@ -193,11 +200,6 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       pony.ctx.clearRect(-24, -36, 48, 40)
       horse(pony, parked.facing, Math.floor(t * 4))
     }
-    prizes.forEach((prize, i) => {
-      prize.setVisible(!player.shoes.has(horseshoes[i]))
-      const frame = shoeFrames[(Math.floor(t * 3) + i) % 2]
-      if (prize.texture.key !== frame) prize.setTexture(frame)
-    })
     const trial = adventure.trial
     const boss = trial.position
     wispImage.setVisible(trial.hp > 0 && Math.abs(cy - boss.y) < h / 2 + 42)
@@ -265,8 +267,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       wisp(art, e)
       art.ctx.restore()
     })
+    const byLake = cy + h / 2 >= lake.shore
     sparks.setVisible(
       Boolean(
+        byLake ||
         adventure.particles.length ||
         adventure.drops.length ||
         lab.tuning.hitboxes ||
@@ -279,11 +283,12 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       sparks.setPosition(camera.scrollX, camera.scrollY)
       fx.ctx.setTransform(1, 0, 0, 1, -camera.scrollX, -camera.scrollY)
       fx.ctx.clearRect(camera.scrollX, camera.scrollY, w, h)
+      if (byLake) lakeActivity(fx, player, t)
       effects(fx, adventure)
       extras(fx, adventure, player, t)
     }
     const frame = Math.floor(t * 2)
-    markers.forEach(({ point, image, tick, frames, checkOffset, spent, shadow }, i) => {
+    markers.forEach(({ point, image, tick, frames, checkOffset, spent, shadow, riding }, i) => {
       const remaining = lab.pickups.collected.get(point)
       const active = remaining === undefined ? frames : remaining && spent
       image.setVisible(!!active)
@@ -297,12 +302,15 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
         image.setPosition(point.x + Math.round(2 * Math.cos(phase)), point.y + Math.round(3 * Math.sin(phase)))
       }
       if (active) {
-        const key = active[(frame + i) % 2]
+        const phase = riding ? Math.floor(t * 3) : frame
+        const key = active[(phase + i) % 2]
         if (image.texture.key !== key) image.setTexture(key)
       }
       if (remaining) {
         const progress = 1 - remaining / checkDuration
-        tick.setY(point.y + checkOffset.y - Math.round(8 * progress))
+        // At gallop speed the horse leaves the pickup behind in a few frames.
+        const anchor = riding ? pos : point
+        tick.setPosition(Math.round(anchor.x) + checkOffset.x, Math.round(anchor.y - 8 * progress) + checkOffset.y)
       }
     })
     if (frame !== lastFrame) {

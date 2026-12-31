@@ -31,7 +31,7 @@ export function setupControls(options: Controls) {
   const field = adventure.practice
   function attack(key: string) {
     enableEffects()
-    if (!player.mounted && !player.action && !player.flight && !onSummit(player.position) && !field.held && !outdoorActivity(player.position)) adventure.press(key)
+    if (!player.onWater && !player.mounted && !player.action && !player.flight && !onSummit(player.position) && !field.held && !outdoorActivity(player.position)) adventure.press(key)
   }
   strike.onpointerdown = (e) => {
     e.preventDefault()
@@ -63,7 +63,11 @@ export function setupControls(options: Controls) {
     if (player.action || adventure.swing) return
     enableEffects()
     const area = stationAt(player.position)
-    if (area === 15 && !field.held) {
+    if ((area === 16 || area === 17) && !field.held) {
+      adventure.clear()
+      const cue = player.useDock(area === 16)
+      if (cue) sound(cue)
+    } else if (area === 15 && !field.held) {
       adventure.clear()
       player.ride()
     } else if (area === 14 && !field.held) {
@@ -170,7 +174,7 @@ export function setupControls(options: Controls) {
     } else {
       const facing = direction(dx, dy)
       pad.dataset.facing = facing
-      if ((player.flight || player.mode === 'free') && Math.min(Math.abs(dx), Math.abs(dy)) > distance * 0.38) {
+      if ((player.boat || player.flight || player.mode === 'free') && Math.min(Math.abs(dx), Math.abs(dy)) > distance * 0.38) {
         player.press(
           'cross',
           Math.abs(dx) > Math.abs(dy) ? (dy > 0 ? 'south' : 'north') : dx > 0 ? 'east' : 'west',

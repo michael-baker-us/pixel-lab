@@ -7,7 +7,7 @@ import type { Walker } from '../movement/walker.ts'
 import { C } from '../art/palette.ts'
 import type { Pose } from '../world/residents.ts'
 import { gliding, swimming, climbing } from '../art/traveler/traversal.ts'
-import { flinch, ranger } from '../art/traveler/body.ts'
+import { boot, cloakAndHead, flinch, ranger } from '../art/traveler/body.ts'
 import type Phaser from 'phaser'
 import { Art } from '../art/pixel.ts'
 import { overCliff, climbAt, outdoorActivity, terrain } from '../world/map.ts'
@@ -40,7 +40,7 @@ export function createTraveler(
     const rescue = action?.kind === 'rescue'
     const onVines = climbAt(pos) === 'vine'
     const { spurs, progress, ready } = player.gallop
-    const charge = player.mounted && spurs < maxSpurs ? Math.floor(spurs * 7) : -1
+    const charge = player.mounted && (progress > 0 || spurs < maxSpurs) ? Math.floor(spurs * 7) : -1
     const spurBar = charge < 0 ? 0 : progress ? Math.ceil(progress * 25) : Math.floor(spurs / maxSpurs * 25)
     const canChain = progress > 0 && ready
     const recovering = !player.mounted && !flight && !falling && !onVines && surface === 'grass' && player.stamina < 1
@@ -50,6 +50,7 @@ export function createTraveler(
     const gait = player.moving ? traveler.frame : Math.floor(t * 4) % 8
     const key = [
       player.mounted ? gait : -1,
+      player.fishing.active,
       charge,
       spurBar,
       canChain,
@@ -89,7 +90,13 @@ export function createTraveler(
         }
       }
       if (player.mounted) horse(art, traveler.facing, gait, traveler)
-      else if (flight) {
+      else if (player.fishing.active) {
+        art.oval(0, -1, 7, 2, C.h)
+        boot(art, -3, 0)
+        boot(art, 3, 0)
+        cloakAndHead(art, false, false, traveler.eyes !== 'open', false)
+        art.stamp(3, -8, ['.kkk.', 'keedk', 'kffsk', '.kkk.'], C)
+      } else if (flight) {
         const size = 8 - Math.floor(altitude / 14)
         if (!overCliff(pos.x, pos.y)) art.oval(0, 0, size, 2, C.d)
         art.ctx.translate(0, -altitude)
@@ -133,7 +140,7 @@ export function createTraveler(
     // Phaser queues a display-list sort for every depth write, even unchanged ones.
     sprite.setPosition(x, y - 52)
     if (sprite.depth !== y + 0.5) sprite.setDepth(y + 0.5)
-    sprite.setVisible(recoil || !adventure.invulnerable || Math.floor(impactFrame) % 6 < 4)
+    sprite.setVisible(!player.boat && (recoil || !adventure.invulnerable || Math.floor(impactFrame) % 6 < 4))
   }
   return { render, invalidate: () => { lastPose = '' } }
 }

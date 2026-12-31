@@ -17,7 +17,7 @@ test('all modes enter the pool, swim faster on run, and walk out again', () => {
       if (!fast) normal = w.position.x
       else assert.isAbove(w.position.x, normal)
       for (let i = 0; i < 320; i++) w.advance(1 / 60, fast, [])
-      assert.isAbove(w.position.x, 264)
+      assert.isAbove(w.position.x, 312)
       assert.isUndefined(outdoorActivity(w.position))
     }
   }
@@ -53,7 +53,7 @@ test('exhausted swimmers return to their entry shore and can swim again once res
   for (const mode of ['free', 'four', 'grid'] as const) {
     walker.reset()
     walker.switchMode(mode, [])
-    for (const [x, y, dir] of [[3, 19, 'east'], [17, 19, 'west'], [8, 15, 'south'], [8, 23, 'north']] as const) {
+    for (const [x, y, dir] of [[3, 19, 'east'], [20, 19, 'west'], [8, 15, 'south'], [8, 23, 'north']] as const) {
       const shore = at(x, y)
       walker.reset(shore)
       walker.press('swim', dir)
@@ -74,7 +74,7 @@ test('exhausted swimmers return to their entry shore and can swim again once res
       advance(40)
       assert.isUndefined(outdoorActivity(walker.position))
       walker.release('swim')
-      advance(40)
+      advance(116)
       assert.equal(walker.stamina, 1)
       assert.isFalse(walker.winded)
       walker.press('swim', dir)
@@ -129,6 +129,25 @@ test('a ring saves the last stroke only once and returns on the first step ashor
   }
 })
 
+test('recovery pauses on reaching shore, then restores a quarter wheel in 0.45 seconds', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset(at(4, 19))
+    walker.switchMode(mode, [])
+    walker.stamina = 0.5
+    walker.press('swim', 'west')
+    walker.advance(9 / (60 * 0.72), false, [])
+    walker.release('swim')
+    assert.isUndefined(outdoorActivity(walker.position))
+    const onShore = walker.stamina
+    walker.advance(0.3, false, [])
+    assert.equal(walker.stamina, onShore)
+    walker.advance(0.45, false, [])
+    assert.closeTo(walker.stamina, onShore + 0.25, 1e-8)
+    walker.advance(1.35, false, [])
+    assert.equal(walker.stamina, 1)
+  }
+})
+
 test('a rescue restores spent rings on landing, after the splash', () => {
   for (const mode of ['free', 'four', 'grid'] as const) {
     walker.reset(stations[12])
@@ -180,7 +199,7 @@ test('each ring adds up to one-third of the wheel on the route to the north shor
     }
     assert.isUndefined(outdoorActivity(walker.position))
     assert.equal(walker.pickups.collected.size, 0)
-    walker.advance(1.5, false, [])
+    walker.advance(2.1, false, [])
     assert.equal(walker.stamina, 1)
   }
 })

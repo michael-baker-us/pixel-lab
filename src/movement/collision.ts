@@ -5,7 +5,7 @@ import {
   canStand,
   directions,
   type Facing,
-  gliderField,
+  lake,
   spawn,
   tile,
   halfWidth,
@@ -46,7 +46,7 @@ export function nearestTile(position: Point, actors: Occupant[]): Point | undefi
 
 // Both engines read the same collision cells. Our coordinates mark the center of the boots.
 function collisionMap(scene: Phaser.Scene) {
-  const data = Array.from({ length: (halfHeight + gliderField.bottom) / tile + 2 }, (_, y) =>
+  const data = Array.from({ length: (halfHeight + lake.bottom) / tile + 2 }, (_, y) =>
     Array.from({ length: (2 * halfWidth) / tile }, (_, x) => {
       const p = toWorld({ x, y })
       return openGround(p.x, p.y) ? 0 : 1
