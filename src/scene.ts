@@ -1,11 +1,16 @@
+import { swimRing } from './art/outdoors.ts'
+import { extras, prop } from './art/practice.ts'
+import { spawnPoints } from './adventure.ts'
+import type { Walker } from './movement.ts'
+import { C } from './art/palette.ts'
 import type { Pose } from './residents.ts'
-import { ranger, grass, effects, wisp } from './art/adventure.ts'
+import { swimming, climbing, ranger, grass, effects, wisp } from './art/adventure.ts'
 import type { Adventure } from './adventure.ts'
 import type Phaser from 'phaser'
 import { ground, ripple } from './art/ground.ts'
 import { setPalette } from './art/palette.ts'
 import { Art } from './art/pixel.ts'
-import { halfHeight, halfWidth, mapHeight, mapTop, type Point } from './world.ts'
+import { rings, outdoorActivity, terrain, halfHeight, halfWidth, mapHeight, mapTop } from './world.ts'
 
 const clamp = (x: number, range: number) => Math.max(-range, Math.min(range, x))
 
@@ -33,9 +38,20 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       0,
       -mapTop - halfHeight,
     )
+    for (const ring of rings)
+      ctx.drawImage(
+        swimRing(adventure.practice.collected.has(ring), 0).canvas,
+        halfWidth + ring.x - 12,
+        ring.y - mapTop - 12,
+      )
     const tuft = grass(false).canvas
     for (const patch of adventure.patches)
       ctx.drawImage(tuft, halfWidth + patch.x - 5, patch.y - mapTop - 10)
+    for (const o of adventure.practice.props) {
+      const icon = new Art(40, 40, 20, 32)
+      prop(icon, o, 0)
+      ctx.drawImage(icon.canvas, halfWidth + o.x - 20, o.y - mapTop - 32)
+    }
     for (const enemy of adventure.enemies) {
       const icon = new Art(24, 24, 12, 21)
       wisp(icon, { ...enemy, ...enemy.home, hop: 0, hurt: 0 })
@@ -51,9 +67,26 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       if (Math.abs(cx) > 34) water.push(scene.add.image(cx, y, waves[0]).setDepth(-900))
     }
 
+  for (let y = 264; y <= 344; y += 16)
+    for (let x = 80; x <= 248; x += 28) {
+      water.push(scene.add.image(x + (y % 32 === 8 ? 8 : 0), y, waves[0]).setDepth(-900))
+    }
+  const floats = [false, true].map((done) =>
+    [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
+  )
+  const markers = rings.map((r) => scene.add.image(r.x, r.y - 2, floats[0][0]).setDepth(r.y - 10))
   const blades = [texture('tuft', () => grass(false)), texture('stubble', () => grass(true))]
   const tufts = adventure.patches.map((p) => scene.add.image(p.x, p.y - 4, blades[0]).setDepth(p.y - 2))
-  const monsters = adventure.enemies.map((_, i) => {
+  const objects = adventure.practice.props.map((_, i) => {
+    const art = new Art(64, 64, 32, 40)
+    const image = scene.add.image(
+      0,
+      0,
+      texture('prop' + i, () => art),
+    )
+    return { art, image }
+  })
+  const monsters = spawnPoints.map((_, i) => {
     const art = new Art(24, 24, 12, 22)
     const image = scene.add.image(
       0,
@@ -71,10 +104,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     )
     .setDepth(500)
 
-  const art = new Art(64, 80, 32, 54)
+  const art = new Art(96, 96, 48, 60)
   const sprite = scene.add.image(
     0,
-    -14,
+    -12,
     texture('traveler', () => art),
   )
   let lastPose = ''
@@ -123,16 +156,22 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   }
 
   let lastFrame = -1
-  function render(pos: Point, traveler: Pose, t: number) {
+  function render(player: Walker, traveler: Pose, t: number) {
+    const pos = player.position,
+      action = player.action
+    const lab = adventure.practice
     const x = Math.round(pos.x),
       y = Math.round(pos.y)
     // Leave room for the touch controls below the slalom on tall screens.
     const cx = clamp(x, halfWidth - w / 2)
     const offset = h > w ? Math.round(h * 0.05) : -9
-    const cy = clamp(y + offset, Math.min(166, halfHeight - h / 2))
+    const cy = clamp(y + offset, halfHeight - h / 2)
     camera.setScroll(cx - w / 2, cy - h / 2)
     const swing = adventure.swing
+    const surface = outdoorActivity(pos) ?? terrain(pos)
     const key = [
+      surface,
+      surface === 'swim' ? Math.floor(t * 10) : 0,
       traveler.facing,
       traveler.activity,
       traveler.frame,
@@ -141,40 +180,108 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       swing?.time,
       swing?.kind,
       adventure.guarding > 0,
+      action?.kind,
+      action?.frame,
+      lab.tuning.reach,
     ].join('-')
     if (key !== lastPose) {
-      art.ctx.clearRect(-32, -54, 64, 80)
+      art.ctx.clearRect(-48, -60, 96, 96)
       art.ctx.save()
-      ranger(art, traveler, swing, adventure.guarding > 0)
+      if (action) {
+        art.oval(0, 0, 7, 2, C.d)
+        if (action.kind === 'jump')
+          art.ctx.translate(0, -Math.round(14 * Math.sin((action.frame * Math.PI) / 23)))
+        else {
+          const sign = player.aim.x < 0 ? -1 : 1
+          art.ctx.translate(0, -10)
+          art.ctx.rotate((sign * Math.round((action.frame * 8) / 15) * Math.PI) / 4)
+          art.ctx.scale(0.8, 0.76)
+          art.ctx.translate(0, 11)
+        }
+      }
+      if (surface === 'climb') climbing(art, traveler)
+      else if (surface === 'swim') swimming(art, traveler, t)
+      else ranger(art, traveler, swing, adventure.guarding > 0, lab.tuning.reach, !action)
+      if (!action && surface === 'water') {
+        art.stamp(-8, -2, ['...cccc.....ccc..', 'cc.....ccccc...cc', '...ii.......ii...'], C)
+      } else if (!action && surface === 'reeds') {
+        art.stamp(
+          -8,
+          -5,
+          [
+            '..g....g....l..g.',
+            '.gl..l.gl..g..lg.',
+            '.gllgl.gllgllglg.',
+            'gllgdglglglgllldg',
+            'gdggldglgdggdgldg',
+            '..dgdgddgdgddgd..',
+          ],
+          C,
+        )
+      }
       art.ctx.restore()
       lastPose = key
     }
-    sprite.setPosition(x, y - 14).setDepth(y + 0.5)
+    sprite.setPosition(x, y - 12).setDepth(y + 0.5)
     sprite.setVisible(!adventure.invulnerable || Math.floor(adventure.invulnerable * 14) % 3 !== 1)
     tufts.forEach((image, i) => {
       const key = blades[adventure.patches[i].timer > 0 ? 1 : 0]
       if (image.texture.key !== key) image.setTexture(key)
     })
+    const target = lab.useTarget(pos, player.facing)
+    objects.forEach(({ art, image }, i) => {
+      const o = lab.props[i]
+      const visible = Math.abs(cx - o.x) < w / 2 + 32 && Math.abs(cy - o.y) < h / 2 + 40
+      image.setVisible(visible)
+      if (!visible) return
+      image.setPosition(o.x, o.y - 8).setDepth(o.active && o.kind === 'gate' ? -10 + o.y : o.y)
+      art.ctx.clearRect(-32, -40, 64, 64)
+      art.ctx.save()
+      prop(art, o, t)
+      art.ctx.restore()
+      if (o === target && (o.kind === 'block' || o.kind === 'pot')) {
+        art.stamp(
+          -4,
+          -24,
+          ['kkkkkkkkk', 'kwwwwwwwk', '.kyyyyyk.', '..kyyyk..', '...kyk...', '....k....'],
+          C,
+        )
+      }
+    })
     monsters.forEach(({ art, image }, i) => {
       const e = adventure.enemies[i]
-      image.setVisible(e.hp > 0)
-      if (!e.hp) return
+      image.setVisible(Boolean(e?.hp))
+      if (!e?.hp) return
       image.setPosition(Math.round(e.x), Math.round(e.y) - 10).setDepth(e.y)
       art.ctx.clearRect(-12, -22, 24, 24)
       art.ctx.save()
       wisp(art, e)
       art.ctx.restore()
     })
-    sparks.setVisible(Boolean(adventure.particles.length || adventure.drops.length))
+    sparks.setVisible(
+      Boolean(
+        adventure.particles.length ||
+        adventure.drops.length ||
+        lab.tuning.hitboxes ||
+        lab.shards.length ||
+        lab.shots.length ||
+        lab.held,
+      ),
+    )
     if (sparks.visible) {
       fx.ctx.clearRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2)
       effects(fx, adventure)
+      extras(fx, adventure, player, t)
     }
     const frame = Math.floor(t * 2)
+    markers.forEach((marker, i) => {
+      const key = floats[Number(lab.collected.has(rings[i]))][(frame + i) % 2]
+      if (marker.texture.key !== key) marker.setTexture(key)
+    })
     if (frame !== lastFrame) {
       water.forEach((image, i) => image.setTexture(waves[(frame + i) % 2]))
       lastFrame = frame
     }
   }
-  return { render, resize, atlas, palette }
+  return { render, resize, atlas, palette, paint }
 }

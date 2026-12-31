@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
-import { halfWidth, mapTop, mapHeight } from '../src/world.ts'
+import { halfWidth, mapTop, mapHeight, stations } from '../src/world.ts'
 
 const channel =
   process.env.CHROME_CHANNEL ?? (existsSync(chromium.executablePath()) ? undefined : 'chrome')
@@ -25,11 +25,26 @@ for (const mobile of [false, true]) {
     })
     await page.context().setOffline(true)
     await page.goto(pathToFileURL('dist/index.html').href)
-    await page.waitForSelector('#map canvas')
+    await page.waitForSelector('#map canvas', { state: 'attached' })
     await page.evaluate(() => document.fonts.ready.then(() => {}))
     await page.waitForTimeout(300)
     await page.screenshot({ path: 'test-results/' + label + '.png' })
     const press = (selector: string) => (mobile ? page.tap(selector) : page.click(selector))
+    const checkIntro = async (zone: number) => {
+      await page.waitForFunction(
+        (name) => document.querySelector('#tips h2')?.textContent?.endsWith(name),
+        stations[zone].name,
+      )
+      assert.ok(await page.locator('#tips').isVisible())
+      const bindings = await page.locator('#tips kbd').allTextContents()
+      assert.equal(bindings.length, 2)
+      assert.equal(await page.locator('#menu').isVisible(), false)
+      if (zone === 1) assert.equal(bindings[0], mobile ? 'Sword' : 'Space')
+    }
+    await checkIntro(0)
+    if (mobile) await press('#help')
+    else await page.keyboard.press('h')
+    await page.waitForSelector('#tips', { state: 'hidden' })
     const pin = () => page.locator('#pin').evaluate((el) => parseFloat(el.style.left))
     const width = () => page.locator('#game').evaluate((el) => (el as HTMLCanvasElement).width)
     const normal = await width()
@@ -37,9 +52,12 @@ for (const mobile of [false, true]) {
     assert.equal(await page.locator('#hearts').getAttribute('aria-label'), '3 of 3 hearts')
     for (const zone of [2, 1, 3]) {
       const selector = '[data-zone="' + zone + '"]'
-      if (mobile) await press(selector)
-      else await page.keyboard.press(String(zone))
-      await page.waitForSelector(selector + '[aria-current="location"]')
+      if (mobile) {
+        await press('#map')
+        await press(selector)
+      } else await page.keyboard.press(String(zone))
+      await checkIntro(zone)
+      assert.equal(await page.getAttribute(selector, 'aria-current'), 'location')
       if (zone === 3) {
         await page.screenshot({ path: 'test-results/' + label + '-course.png' })
         break
@@ -125,6 +143,97 @@ for (const mobile of [false, true]) {
     await page.selectOption('#controls', 'grid')
     await page.selectOption('#palette', 'color')
     await press('.close')
+    // Use the same map and action buttons as a touch player.
+    const jump = async (zone: number) => {
+      await press('#map')
+      await press('#destinations [data-zone="' + zone + '"]')
+      await checkIntro(zone)
+      await page.waitForSelector('#drill')
+    }
+    await jump(4)
+    if (mobile) await press('#strike')
+    else await page.keyboard.press('Space')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('1 hit'))
+    await press('#labToggle')
+    await press('#hitboxes')
+    await press('#slow')
+    await press('#invincible')
+    await page.screenshot({ path: 'test-results/' + label + '-lab.png' })
+    await page.selectOption('#species', 'heavy')
+    await page.selectOption('#quantity', '8')
+    await press('#spawn')
+    await checkIntro(1)
+    await press('#labToggle')
+    await press('#defaults')
+    await press('#closeLab')
+    await jump(5)
+    await page.waitForFunction(() =>
+      document.querySelector('#readout')!.textContent!.includes('1 returned'),
+    )
+    await jump(6)
+    await press('#use')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Mira'))
+    await jump(7)
+    assert.deepEqual(
+      await page.locator('#tips kbd').allTextContents(),
+      mobile ? ['Push', 'Lift / Throw'] : ['E', 'E'],
+    )
+    const action = () => (mobile ? press('#use') : page.keyboard.press('e'))
+    assert.equal(await page.locator('#use span').textContent(), 'Push')
+    await page.screenshot({ path: 'test-results/' + label + '-crate.png' })
+    await action()
+    await page.waitForFunction(() =>
+      document.querySelector('#readout')!.textContent!.includes('plates pressed'),
+    )
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(400)
+    assert.equal(await page.locator('#use span').textContent(), 'Lift')
+    await action()
+    await page.waitForFunction(() => document.querySelector('#use span')!.textContent === 'Throw')
+    await page.screenshot({ path: 'test-results/' + label + '-objects.png' })
+    await action()
+    await page.waitForFunction(() => document.querySelector('#use span')!.textContent === 'Use')
+    await jump(8)
+    if (mobile) await press('#roll')
+    else await page.keyboard.press('c')
+    await jump(9)
+    await press('#use')
+    await page.waitForTimeout(600)
+    await press('#map')
+    const jumpY = await page.locator('#pin').evaluate((el) => parseFloat(el.style.top))
+    assert.equal(Math.round((jumpY * mapHeight) / 100 + mapTop), 128)
+    await press('.close')
+    await jump(10)
+    await press('#cycle')
+    await page.waitForFunction(() => document.querySelector('#use')!.textContent!.includes('Bomb'))
+    await page.screenshot({ path: 'test-results/' + label + '-items.png' })
+    await press('#use')
+    await page.waitForFunction(() =>
+      document.querySelector('#readout')!.textContent!.includes('2 damage'),
+    )
+    if (mobile) await jump(11)
+    else {
+      await page.keyboard.press('f')
+      await checkIntro(11)
+    }
+    await page.keyboard.down('ArrowUp')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Ladder'))
+    await page.waitForTimeout(480)
+    await page.screenshot({ path: 'test-results/' + label + '-climbing.png' })
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Summit'))
+    await page.keyboard.up('ArrowUp')
+    if (mobile) await jump(12)
+    else {
+      await page.keyboard.press('g')
+      await checkIntro(12)
+    }
+    await page.keyboard.down('ArrowRight')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('1 / 3'))
+    await page.keyboard.up('ArrowRight')
+    await page.waitForTimeout(260)
+    await page.screenshot({ path: 'test-results/' + label + '-swimming.png' })
+    await press('#reset')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('0 / 3'))
     assert.deepEqual(errors, [])
     // Replay overlapping key presses on a controlled clock so a missed frame
     // cannot be hidden by a long real-time wait before checking the map.
@@ -146,6 +255,19 @@ for (const mobile of [false, true]) {
       .evaluate((el) => [parseFloat(el.style.left), parseFloat(el.style.top)])
     assert.equal(Math.round(((leftPercent - 50) * halfWidth) / 50), -4, 'left resumes on release')
     assert.equal(Math.round((topPercent * mapHeight) / 100 + mapTop), -1, 'up takes over in one tick')
+    await replay.keyboard.up('ArrowLeft')
+    await replay.keyboard.press('2')
+    await replay.clock.runFor(100)
+    assert.match(await replay.locator('#tips').innerText(), /Grass/)
+    await replay.clock.runFor(6100)
+    assert.ok(await replay.locator('#tips').isHidden())
+    await replay.keyboard.press('h')
+    assert.ok(await replay.locator('#tips').isVisible())
+    await replay.keyboard.press('0')
+    await replay.keyboard.down('ArrowLeft')
+    await replay.clock.runFor(500)
+    await replay.keyboard.up('ArrowLeft')
+    assert.match(await replay.locator('#tips').innerText(), /Monsters/)
     await replay.close()
     console.log(label, 'passed')
   } finally {

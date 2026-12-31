@@ -16,46 +16,99 @@
       <div class="stats panel" aria-label="Traveler">
         <span id="hearts" role="img"></span><span id="gem"></span><span id="count">00</span>
       </div>
-      <div class="stations panel" aria-label="Practice areas" role="group">
-        <button data-zone="1"><kbd>1</kbd> Monsters</button>
-        <button data-zone="2"><kbd>2</kbd> Grass</button>
-        <button data-zone="3"><kbd>3</kbd> Movement</button>
-      </div>
+      <button
+        class="panel"
+        id="help"
+        aria-label="Toggle area controls"
+        aria-controls="tips"
+        aria-expanded="false"
+        title="Area controls (H)"
+      >
+        ?
+      </button>
       <nav>
+        <button
+          class="panel"
+          id="map"
+          title="Practice areas (M)"
+          aria-label="Practice areas"
+          aria-haspopup="dialog"
+          aria-controls="menu"
+        >
+          <span id="mapIcon"></span><span>Areas</span><kbd>M</kbd>
+        </button>
         <button class="panel" id="reset" title="Reset current area (R)" aria-label="Reset current area">
           <kbd>R</kbd>Reset
         </button>
-        <button class="panel" id="map" title="Practice map (M)" aria-label="Practice map"></button>
+        <button
+          class="panel"
+          id="labToggle"
+          title="Developer tools (L)"
+          aria-expanded="false"
+          aria-controls="lab"
+        >
+          <kbd>L</kbd> Lab
+        </button>
         <button class="panel" id="settings" title="Settings (Esc)" aria-label="Settings"></button>
       </nav>
     </header>
-    <span class="panel" id="modeName" role="status"></span>
-    <aside class="panel" id="tips">
-      <span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Walk <i></i>
-      <kbd>Space</kbd> Sword <i></i><kbd>Shift</kbd> Run <i></i><kbd>V</kbd>
-      <span id="walkStyle">Free walk</span>
+    <aside id="lab" class="panel" aria-label="Developer tools" hidden>
+      <button id="closeLab" aria-label="Close lab">×</button>
+      <h1>Practice lab</h1>
+      <label>Hitboxes <input id="hitboxes" type="checkbox" /></label>
+      <label>Invincible <input id="invincible" type="checkbox" /></label>
+      <label>Slow motion · ¼× <input id="slow" type="checkbox" /></label>
+      <div id="sliders"></div>
+      <button id="defaults">Restore defaults</button>
+      <h2>Monster arena</h2>
+      <label
+        >Enemy
+        <select id="species">
+          <option value="mixed">Mixed</option>
+          <option value="wisp">Wisp</option>
+          <option value="heavy">Armored</option>
+          <option value="swift">Swift</option>
+        </select></label
+      >
+      <label
+        >Quantity
+        <select id="quantity"></select
+      ></label>
+      <button id="spawn">Spawn &amp; enter arena</button>
     </aside>
+    <div id="drill" class="panel" hidden>
+      <div id="readout" role="status"></div>
+      <button id="use"><kbd>E</kbd> <span>Use</span></button>
+      <button id="cycle"><kbd>Q</kbd> Next item</button>
+    </div>
+    <span class="panel" id="modeName" role="status"></span>
+    <aside
+      class="panel"
+      id="tips"
+      aria-label="Area controls"
+      role="status"
+      aria-atomic="true"
+      hidden
+    ></aside>
     <div id="touch">
       <div id="pad" aria-label="Directional pad">
         <span data-dir="north">▲</span><span data-dir="east">▶</span> <span data-dir="south">▼</span
         ><span data-dir="west">◀</span>
       </div>
       <button id="strike" aria-label="Slash, or hold and release to spin"></button>
+      <button id="roll">Roll</button>
       <button id="runKey" aria-label="Hold to run">B</button>
     </div>
     <dialog class="panel" id="menu">
       <button class="close" aria-label="Close">×</button>
       <section id="guide">
-        <h1>Practice grounds</h1>
+        <h1 id="areasTitle">Practice areas</h1>
         <div class="chart"><span id="pin"></span></div>
-        <p>
-          Monsters to the west, grass to the east and a slalom across the bridge. The red marker shows
-          your position.
-        </p>
-        <button id="hub" data-zone="0">Return to center</button>
+        <div id="destinations"></div>
+        <button id="hub" data-zone="0"><kbd>0</kbd> Return to center</button>
       </section>
       <section id="options">
-        <h1>Settings</h1>
+        <h1 id="settingsTitle">Settings</h1>
         <label
           >Movement<select id="controls">
             <option value="free">Free walk</option>
@@ -78,14 +131,16 @@
           </select></label
         >
         <label>Always run <input id="run" type="checkbox" /></label>
-        <label>Keep control tips visible <input id="show" type="checkbox" /></label>
+        <label>Keep area controls visible <input id="show" type="checkbox" /></label>
         <p>
-          Press 1–3 to start a fresh drill, R to retry or 0 to return to center. V switches movement
-          styles.
+          Press 1–9, T, F or G to start a drill, R to retry or 0 to return to center. V switches
+          movement. L opens the practice lab.
         </p>
         <p>
           Tap Space or J to slash. Hold until the blade flashes, then release to spin. Face a wisp with
-          your sword put away to block. Hold B or Shift to run. M opens the map.
+          your sword put away to block. Hold B or Shift to run. M opens all areas. H toggles area
+          controls. C rolls. E handles the displayed action, including pushing crates and lifting or
+          throwing pots. Q changes items.
         </p>
         <button id="home">Return to center</button>
       </section>

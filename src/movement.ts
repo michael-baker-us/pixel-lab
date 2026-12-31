@@ -2,8 +2,12 @@ import type Phaser from 'phaser'
 import { Direction, GridEngineHeadless, PhaserTilemap } from 'grid-engine'
 import {
   canStand,
+  cliffRoute,
   directions,
   openGround,
+  outdoorActivity,
+  terrain,
+  ledge,
   spawn,
   tile,
   halfWidth,
@@ -57,6 +61,11 @@ export class Walker {
   running = false
   stride = 0
   destination?: Point
+  speed = 1
+  action?: { kind: 'jump' | 'roll'; frame: number; from: Point; to: Point }
+  private queuedAction?: 'jump' | 'roll'
+  private cooldown = 0
+  private slide = 0
   private held = new Map<string, Facing>()
   private pending?: Facing
   private ticks = 0
@@ -94,6 +103,7 @@ export class Walker {
     this.held.delete(key)
   }
   clear() {
+    this.queuedAction = undefined
     this.held.clear()
     this.pending = undefined
   }
@@ -107,13 +117,15 @@ export class Walker {
   }
   reset(point: Point = spawn, facing: Facing = 'south') {
     this.clear()
+    this.cooldown = this.slide = 0
+    this.action = undefined
     this.position = { x: point.x, y: point.y }
     this.facing = facing
     this.aim = directions[facing]
     this.sync()
   }
   switchMode(mode: Mode, actors: Occupant[]) {
-    if (mode === this.mode) return
+    if (mode === this.mode || this.action) return
     if (mode === 'grid') {
       const origin = toTile(this.position)
       const options: Point[] = []
@@ -132,14 +144,80 @@ export class Walker {
     this.sync()
   }
 
+  // Resolve a dodge against the same cells as walking, including movable objects.
+  maneuver(kind: 'jump' | 'roll', actors: Occupant[]) {
+    if (this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
+    if (this.destination) {
+      this.queuedAction = kind
+      return true
+    }
+    const from = { ...this.position }
+    const jump = kind === 'jump'
+    const vector = jump ? directions[this.facing] : this.aim
+    const length = Math.hypot(vector.x, vector.y)
+    const dx = vector.x / length,
+      dy = vector.y / length
+    let to = from
+    for (let i = 1; i <= 32; i++) {
+      const p = { x: from.x + dx * i, y: from.y + dy * i }
+      if (outdoorActivity(p)) break
+      let valid = true
+      for (const x of [p.x - 3.99, p.x + 3.99])
+        for (const y of [p.y - 2.99, p.y + 2.99]) {
+          const col = Math.round(x / tile) * tile,
+            row = Math.round(y / tile) * tile
+          if (!openGround(col, row) && !(jump && dy && ledge(col, row) && i < 32)) valid = false
+        }
+      if (!valid || actors.some((a) => Math.abs(a.x - p.x) < 12 && Math.abs(a.y - p.y) < 9)) break
+      if (this.mode !== 'grid' || i % tile === 0) to = p
+    }
+    if (jump && Math.hypot(to.x - from.x, to.y - from.y) < 32) return false
+    this.action = { kind, frame: 0, from, to }
+    this.slide = 0
+    this.pending = undefined
+    return true
+  }
+  private motionTick() {
+    const a = this.action!
+    const u = ++a.frame / (a.kind === 'roll' ? 15 : 23)
+    const k = a.kind === 'roll' ? 1 - (1 - u) ** 2 : u
+    this.position = { x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k }
+    if (u >= 1) {
+      this.action = undefined
+      this.cooldown = 9
+      this.sync()
+    }
+  }
   advance(seconds: number, run: boolean, actors: Occupant[]) {
     this.actors = actors
-    this.ticks += seconds * 60
+    const surface = outdoorActivity(this.position) ?? terrain(this.position)
+    const factor = {
+      climb: 0.65,
+      swim: 0.72,
+      grass: 1,
+      mud: 0.45,
+      water: 0.65,
+      reeds: 0.75,
+      ice: 1.2,
+      stairs: 0.7,
+    }[surface]
+    this.ticks += seconds * 60 * (this.action ? 1 : factor * this.speed)
     while (this.ticks >= 1 - 1e-8) {
       this.ticks--
+      if (this.queuedAction && !this.destination) {
+        const request = this.queuedAction
+        this.queuedAction = undefined
+        this.maneuver(request, actors)
+      }
+      if (this.action) {
+        this.motionTick()
+        continue
+      }
+      if (this.cooldown > 0) this.cooldown--
       const old = this.position
-      if (this.mode === 'grid') this.gridTick(run)
-      else this.pixelTick(run)
+      const fast = run && surface !== 'climb'
+      if (this.mode === 'grid') this.gridTick(fast)
+      else this.pixelTick(fast)
       const moved = Math.hypot(old.x - this.position.x, old.y - this.position.y)
       this.moving = moved > 1e-8
       if (this.moving) {
@@ -151,7 +229,13 @@ export class Walker {
 
   private gridTick(run: boolean) {
     if (!this.grid.isMoving(hero)) {
-      const face = Array.from(this.held.values()).at(-1) ?? this.pending
+      let face = Array.from(this.held.values()).at(-1) ?? this.pending
+      if (terrain(this.position) !== 'ice') this.slide = 0
+      else if (face) this.slide = 1
+      else if (this.slide) {
+        this.slide = 0
+        face = this.facing
+      }
       this.pending = undefined
       if (!face) return
       this.facing = face
@@ -176,7 +260,13 @@ export class Walker {
 
   private pixelTick(run: boolean) {
     const held = Array.from(this.held.values())
-    const face = held.at(-1) ?? this.pending
+    let face = held.at(-1) ?? this.pending
+    if (terrain(this.position) !== 'ice') this.slide = 0
+    else if (face) this.slide = 14
+    else if (this.slide > 0) {
+      this.slide--
+      face = this.facing
+    }
     this.pending = undefined
     if (!face) {
       this.boots.stop()
@@ -191,6 +281,15 @@ export class Walker {
         dy = directions[dir].y || dy
       }
     this.aim = { x: dx, y: dy }
+    // Guide the boots onto a narrow handhold from within half a tile.
+    // Only assist a straight approach to an open rung or a turn in the vines.
+    const { x, y } = this.position
+    if (x < -40 && y >= 256 && y <= 336 && !(dx && dy)) {
+      const col = Math.round(x / tile) * tile,
+        row = Math.round(y / tile) * tile
+      if (dy && cliffRoute(col, row + dy * tile) && Math.abs(col - x) > 1) dx = Math.sign(col - x)
+      else if (dx && cliffRoute(col + dx * tile, row) && Math.abs(row - y) > 1) dy = Math.sign(row - y)
+    }
     const speed = run ? 120 : 60
     this.boots.velocity.set(dx, dy).normalize().scale(speed)
     this.physics.world.step(1 / 60)

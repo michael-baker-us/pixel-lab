@@ -28,7 +28,7 @@ export function icons() {
       'kyk.........',
       'kk..........',
     ],
-    map: [
+    mapIcon: [
       '....kk....kk',
       '..kkwwkkkksk',
       'kkwwlwwwkwwk',

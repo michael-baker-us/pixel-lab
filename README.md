@@ -1,25 +1,44 @@
 # Willowbrook practice grounds
 
-A compact field for testing movement, sword attacks and shield blocks. Open `dist/index.html` in a browser after building. The prototype works offline.
+Twelve connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
 ![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
 
-[Watch a run through the three areas](docs/sword.gif) · [See the four-tone palette](docs/four-tones.png)
+[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
 
 ## Quick tests
 
-Walk to a practice area or select its button. The shortcuts start you facing the first target.
+Walk to a practice area or open **Areas** with **M**. The panel opens on the right and pauses play. Select a marker or a destination to start a drill. Press M again or Esc to resume.
+
+Each area shows its keyboard or touch controls for six seconds when you arrive. Press **H** or tap **?** to toggle the instructions. To leave them on, enable **Keep area controls visible** in Settings.
 
 | Key | Area | Try this |
 | --- | --- | --- |
 | 1 | Monsters, west | Tap Space to hit the nearest purple wisp, then walk left to collect amber. Reset and walk straight toward it with your sword put away to test your shield. |
 | 2 | Grass, east | Tap Space to cut several tufts. Walk into the patch and hold Space until the gold flash. Release to spin. Grass regrows in five seconds. |
 | 3 | Movement, across the bridge | Weave between rocks, run along a wall or try a tight corner. Press V and repeat with a different movement mode. |
+| 4 | Dummies | Slash the straw dummy. Hold and release for a spin, then compare the hit and damage counters. |
+| 5 | Shield range | Stay facing east to reflect the first shot. Step closer for crossfire or press C to roll through a bolt. |
+| 6 | Interactions | Press E to talk to Mira. Try the sign, open the chest, then flip the switch to open the north gate. |
+| 7 | Objects | A gold arrow marks the selected object. Press E to push a wooden crate onto a plate or lift a clay pot. Aim and press E again to throw. |
+| 8 | Terrain | Walk east through water, mud, ice and reeds. Release movement on ice to test sliding. |
+| 9 | Traversal | Press E to jump north over the ledge. Walk back via either staircase. |
+| T | Items | Press E to shoot the middle target. Use Q to cycle between bow, bomb and boomerang. |
+| F | Climbing | Move up the ladder to reach the flags. Try the vines to the right, climbing up, then left, then up again. |
+| G | Swimming | Walk into the pond and swim through all three gold rings. Hold Shift or B to swim faster. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Return to center. |
 
-**R** or **Reset** restarts the current area. Every shortcut and reset restores all hearts, monsters and grass, clears amber and keeps your settings. Walking between areas preserves the current run.
+To reach the new drills on foot, head south through the rock course. Follow the path to the end, then go left for the cliff or right for the pond. Climbing and swimming start automatically. The sword and roll are disabled until you reach solid ground.
 
-Purple wisps take one hit and red ones take two. They return after eight seconds once you move away. Face a wisp with your sword put away to automatically block and repel it. Hits from the side or behind, or while your guard is down, cost one heart and grant brief protection. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the monster drill.
+**R** or **Reset** restarts the current area. Shortcuts and resets refresh the selected drill, restore hearts, clear amber and keep your settings. Return to the center with 0 to reset the whole field. Walking between areas preserves the current run.
+
+Purple wisps take one hit and red ones take two. They return after eight seconds once you move away. Face a wisp with your sword put away to automatically block and repel it. Hits from the side or behind, or while your guard is down, cost one heart and grant brief protection. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the current drill.
+
+## Practice lab
+
+Open **Lab** or press **L**. Change walk speed, sword timing, knockback and reach while playing. Toggle invincibility or quarter-speed playback for timing tests. Hitboxes show solid tiles and objects in red, the traveler’s feet in cyan and the sword’s reach and sweep in yellow. Close the panel to keep playing with the current settings.
+
+Choose one to eight enemies, then select **Spawn & enter arena**. Mixed groups use ordinary and armored wisps. Swift wisps pursue from farther away. The arena keeps the chosen group for retries.
 
 ## Controls
 
@@ -31,7 +50,12 @@ Purple wisps take one hit and red ones take two. They return after eight seconds
 | Settings → Palette | Choose Pocket color or Four tones |
 | B or Shift | Hold while moving to run at double speed |
 | Drag on the scene | Steer from the initial touch point. Pull farther to run. |
-| M or the map button | Check your position |
+| C or Roll | Dodge in the current direction |
+| E or the action button | Push, lift, throw, interact, jump or use an item |
+| Q or Next item | Switch equipment at the item range |
+| H or ? | Toggle instructions for the current area |
+| M or Areas | Check your position or jump to a drill |
+| L or Lab | Toggle developer controls |
 | Esc or the menu button | Adjust zoom, running and control tips or return to the center |
 | Esc or B | Close an open panel |
 
@@ -63,11 +87,12 @@ The prototype follows the [Phaser Vite TypeScript template](https://github.com/p
 
 Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and `npm run dev` to start Vite. Run `npm run build` for type checking and the single-file build.
 
+- `src/practice.ts` manages props, projectiles, interaction prompts and counters. `src/lab.ts` connects the tuning panel to the simulation.
 - `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after the first sword input.
 - `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
 - `src/world.ts` defines stations, monster nests, grass beds and collision cells. Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south.
 - `src/art/ground.ts` draws the field and reads the same rock positions used for collisions. Seeded variation keeps the scenery stable across reloads.
-- `src/residents.ts` provides the traveler’s pose and animation timing. The earlier villager routines are available for reuse and stay inactive here.
+- `src/residents.ts` provides the traveler’s pose and animation timing. The guide in the interaction yard uses the same pose system.
 - `src/scene.ts` caches textures and sorts sprites by their feet. It builds the map from the same static scenery and uses a Phaser camera to follow the traveler.
 - `src/main.ts` handles keyboard and pointer input, movement timing and the map and settings panels.
 

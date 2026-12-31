@@ -1,9 +1,9 @@
 // The map is laid out in tiles. Drawing and movement use source pixels, with (0,0) at the practice hub.
 export const tile = 16
-export const halfWidth = 192,
-  halfHeight = 400
-export const mapTop = -80,
-  mapHeight = 320
+export const halfWidth = 368,
+  halfHeight = 640
+export const mapTop = -256,
+  mapHeight = 672
 export type Point = { x: number; y: number }
 export type Facing = 'north' | 'east' | 'south' | 'west'
 export const directions: Record<Facing, Point> = {
@@ -22,8 +22,23 @@ export const stations = [
   { name: 'Monsters', ...at(-3, 0), facing: 'west' },
   { name: 'Grass', ...at(3, 0), facing: 'east' },
   { name: 'Movement', ...at(0, 6), facing: 'south' },
+  { name: 'Dummies', ...at(-13, 0), facing: 'west' },
+  { name: 'Shield range', ...at(12, 0), facing: 'east' },
+  { name: 'Interactions', ...at(-11, -9), facing: 'west' },
+  { name: 'Objects', ...at(0, -9), facing: 'north' },
+  { name: 'Terrain', ...at(6, -10), facing: 'east' },
+  { name: 'Traversal', ...at(-14, 10), facing: 'north' },
+  { name: 'Items', ...at(12, 9), facing: 'east' },
+  { name: 'Climbing', ...at(-11, 21), facing: 'north' },
+  { name: 'Swimming', ...at(3, 19), facing: 'east' },
 ] as const
+export const shortcuts = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'F', 'G']
 export function stationAt(p: Point) {
+  if (p.y >= 232 && p.x <= -24) return 11
+  if (p.y >= 232 && p.x >= 24) return 12
+  if (p.y < -56) return p.x < -80 ? 6 : p.x > 80 ? 8 : 7
+  if (p.x < -144) return p.y > 40 ? 9 : 4
+  if (p.x > 144) return p.y > 40 ? 10 : 5
   if (p.y > 40) return 3
   if (p.x < -24) return 1
   if (p.x > 24) return 2
@@ -74,8 +89,54 @@ export const obstacles = [
   [6, 11],
 ].map(([x, y]) => at(x, y))
 
+// The same cells define the handholds, collision openings and climbing poses.
+export const ladderX = -176
+export const vines = [at(-6, 20), at(-6, 19), at(-7, 19), at(-8, 19), at(-8, 18), at(-8, 17)]
+export const poolRocks = [at(9, 18), at(12, 20), at(15, 21)]
+export const rings = [at(6, 19), at(10, 21), at(14, 17)]
+export function cliffRoute(x: number, y: number) {
+  if (y < 272 || y > 320) return
+  if (x === ladderX) return 'ladder'
+  if (vines.some((v) => v.x === x && v.y === y)) return 'vine'
+}
+export function outdoorActivity(p: Point) {
+  if (p.y >= 248 && p.y < 360 && p.x >= 56 && p.x < 264) return 'swim'
+  if (
+    p.x < 0 &&
+    p.y >= 264 &&
+    p.y < 328 &&
+    cliffRoute(Math.round(p.x / tile) * tile, Math.round(p.y / tile) * tile)
+  )
+    return 'climb'
+}
+export const surfaces = ['water', 'mud', 'ice', 'reeds'] as const
+export function terrain(p: Point) {
+  if (p.y >= -200 && p.y < -120 && p.x >= 120 && p.x < 248) return surfaces[Math.floor((p.x - 120) / 32)]
+  if (p.x <= -152 && p.y >= 136 && p.y < 152) return 'stairs'
+  return 'grass'
+}
+export function ledge(x: number, y: number) {
+  return y === 144 && x <= -192 && x >= -256
+}
 export function openGround(x: number, y: number) {
-  if (Math.abs(x) > 8 * tile || y < -2 * tile || y > 12 * tile) return false
+  const ax = Math.abs(x)
+  if (ax > 18 * tile || y < -13 * tile || y > 23 * tile) return false
+  if (y > 12 * tile) {
+    if (y < 240) return ax <= 16
+    if (x === -32) return y >= 336
+    if (x < -32 && y >= 272 && y <= 320) return !!cliffRoute(x, y)
+    return !poolRocks.some((p) => p.x === x && p.y === y)
+  }
+  if (y <= -7 * tile) {
+    if (ax > 17 * tile) return false
+    if (ax === 5 * tile) return y === -9 * tile || y === -10 * tile
+    // Passage behind the gate in the interaction yard.
+    if (y === -12 * tile && x >= -224 && x <= -128) return x === -176
+    return true
+  }
+  if (y < -2 * tile) return ax <= tile
+  if (ledge(x, y)) return false
+  if (ax === 9 * tile) return Math.abs(y) <= tile || Math.abs(y - 144) <= tile
   // Three-cell-wide footbridge is the only crossing.
   if (y >= 3 * tile && y <= 5 * tile) return Math.abs(x) <= tile
   if ([2 * tile, 8 * tile].includes(Math.abs(x)) && Math.abs(y) === 2 * tile) return false

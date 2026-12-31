@@ -1,3 +1,6 @@
+import { setupIntro } from './intro.ts'
+import { setupLab } from './lab.ts'
+import { tools } from './practice.ts'
 import * as Phaser from 'phaser'
 import { direction, travelerPose } from './residents.ts'
 import './style.css'
@@ -5,7 +8,16 @@ import { Adventure } from './adventure.ts'
 import { enableEffects, sound } from './sounds.ts'
 import { icons, hearts } from './art/icons.ts'
 import { createScene } from './scene.ts'
-import { halfWidth, mapTop, stations, stationAt, type Facing } from './world.ts'
+import {
+  outdoorActivity,
+  halfWidth,
+  mapTop,
+  mapHeight,
+  shortcuts,
+  stations,
+  stationAt,
+  type Facing,
+} from './world.ts'
 import { Walker, type Mode } from './movement.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -33,11 +45,12 @@ function start(game: Phaser.Scene) {
   const adventure = new Adventure(sound)
   const scene = createScene(game, canvas, adventure)
   const strike = get('strike')
+  const field = adventure.practice
   let health = -1,
     gems = -1
   function attack(key: string) {
     enableEffects()
-    adventure.press(key)
+    if (!player.action && !field.held && !outdoorActivity(player.position)) adventure.press(key)
   }
   strike.onpointerdown = (e) => {
     e.preventDefault()
@@ -51,13 +64,12 @@ function start(game: Phaser.Scene) {
   const zoom = get<HTMLSelectElement>('zoom')
   const controls = get<HTMLSelectElement>('controls')
   const palette = get<HTMLSelectElement>('palette')
-  const walkStyle = get('walkStyle')
+  const intro = setupIntro()
   function changeMode(mode: Mode) {
-    player.switchMode(mode, [])
+    player.switchMode(mode, field.solid)
     controls.value = player.mode
-    walkStyle.textContent = controls.selectedOptions[0].text
     if (menu.open) return
-    get('modeName').textContent = walkStyle.textContent
+    get('modeName').textContent = controls.selectedOptions[0].text
     get('modeName')
       .getAnimations()
       .forEach((a) => a.cancel())
@@ -69,7 +81,6 @@ function start(game: Phaser.Scene) {
   if (requested === 'four' || requested === 'free' || requested === 'grid')
     player.switchMode(requested, [])
   controls.value = player.mode
-  walkStyle.textContent = controls.selectedOptions[0].text
   controls.onchange = () => changeMode(controls.value as Mode)
   palette.onchange = () => {
     const mono = palette.value === 'mono'
@@ -79,8 +90,6 @@ function start(game: Phaser.Scene) {
     health = -1
   }
   const always = get<HTMLInputElement>('run')
-  const show = get<HTMLInputElement>('show')
-  const tips = get('tips')
   const pad = get('pad')
   const runKey = get('runKey')
   const runButtons = new Set<string>()
@@ -94,9 +103,56 @@ function start(game: Phaser.Scene) {
     KeyA: 'west',
     KeyD: 'east',
   }
-  if (matchMedia('(pointer:coarse)').matches)
-    tips.textContent = 'D-pad to walk · Sword to slash · B to run'
-  document.querySelector('.chart')!.append(scene.atlas)
+  const chart = document.querySelector('.chart')!
+  chart.append(scene.atlas)
+  for (const [i, station] of stations.entries()) {
+    if (!i) continue
+    const button = document.createElement('button')
+    button.dataset.zone = String(i)
+    const key = document.createElement('kbd')
+    key.textContent = shortcuts[i]
+    button.append(key, station.name)
+    get('destinations').append(button)
+    const marker = document.createElement('button')
+    marker.textContent = shortcuts[i]
+    marker.title = station.name
+    marker.setAttribute('aria-label', 'Go to ' + station.name)
+    marker.onclick = () => restart(i)
+    const offset = i === 1 ? -42 : i === 2 ? 42 : i === 12 ? 112 : 0
+    marker.style.left = 50 + ((station.x + offset) / halfWidth) * 50 + '%'
+    marker.style.top = ((station.y - mapTop + (i === 3 ? 48 : 0)) / mapHeight) * 100 + '%'
+    chart.append(marker)
+  }
+  const lab = setupLab(adventure, () => restart(1))
+  const use = get('use'),
+    cycle = get('cycle'),
+    drill = get('drill'),
+    readout = get('readout')
+  function interact() {
+    if (player.action || adventure.swing) return
+    enableEffects()
+    if (stationAt(player.position) === 9 && !field.held) {
+      if (!player.maneuver('jump', field.solid)) field.say('Face the ledge and stand closer', 1)
+    } else adventure.use(player.position, player.facing, player.aim)
+  }
+  function changeItem() {
+    field.item = (field.item + 1) % tools.length
+    intro.updateItem(tools[field.item])
+  }
+  function roll() {
+    if (adventure.swing || field.held) return
+    enableEffects()
+    if (player.maneuver('roll', field.solid)) sound('swing')
+  }
+  use.onclick = () => {
+    interact()
+    use.blur()
+  }
+  cycle.onclick = () => {
+    changeItem()
+    cycle.blur()
+  }
+  get('roll').onpointerdown = roll
   let pointer: number | undefined
   function release() {
     adventure.clear()
@@ -112,6 +168,9 @@ function start(game: Phaser.Scene) {
       return
     }
     release()
+    lab.close()
+    menu.setAttribute('aria-labelledby', map ? 'areasTitle' : 'settingsTitle')
+    if (map) scene.paint()
     get('guide').hidden = !map
     get('options').hidden = map
     get('pin').style.left = 50 + (player.position.x / halfWidth) * 50 + '%'
@@ -133,7 +192,12 @@ function start(game: Phaser.Scene) {
     const zone = stations[index]
     release()
     player.reset(zone, zone.facing)
-    adventure.reset()
+    current = -1
+    adventure.reset(index)
+    lab.close()
+    get('modeName')
+      .getAnimations()
+      .forEach((a) => a.cancel())
     if (menu.open) menu.close()
   }
   for (const button of jumps)
@@ -146,7 +210,6 @@ function start(game: Phaser.Scene) {
     get('reset').blur()
   }
   get('home').onclick = () => restart(0)
-  show.onchange = () => tips.classList.toggle('away', !show.checked)
   const resize = () => scene.resize(Number(zoom.value))
   zoom.onchange = resize
   window.addEventListener('resize', resize)
@@ -154,9 +217,23 @@ function start(game: Phaser.Scene) {
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) {
+      if (!menu.open && e.code === 'Escape') lab.close()
+      if (e.code !== 'KeyM' && e.code !== 'KeyB') return
+    }
+    if (!menu.open || !get('guide').hidden) {
+      if (/^(Digit|Numpad)[0-9]$/.test(e.code)) return restart(Number(e.code.slice(-1)))
+      const index = shortcuts.findIndex((key) => e.code === 'Key' + key)
+      if (index >= 0) return restart(index)
+    }
     if (!menu.open) {
       if (e.code === 'KeyR') return restart(stationAt(player.position))
-      if (/^(Digit|Numpad)[0-3]$/.test(e.code)) return restart(Number(e.code.slice(-1)))
+      if (e.code === 'KeyL') return lab.toggle()
+      if (e.code === 'KeyH') return intro.toggle()
+      if (e.code === 'Escape' && lab.visible()) return lab.close()
+      if (e.code === 'KeyC') return roll()
+      if (e.code === 'KeyE') return interact()
+      if (e.code === 'KeyQ') return changeItem()
     }
     if (e.code === 'KeyM') return panel(true)
     if (menu.open) {
@@ -248,25 +325,43 @@ function start(game: Phaser.Scene) {
 
   let time = 1
   game.events.on('update', (_now: number, delta: number) => {
-    const dt = Math.max(0, Math.min(0.05, delta / 1000))
+    const dt = Math.max(0, Math.min(0.05, delta / 1000)) * (field.tuning.slow ? 0.25 : 1)
     if (!menu.open) {
       time += dt
-      player.advance(dt, always.checked || runButtons.size > 0, [])
+      player.speed = field.tuning.speed
+      player.advance(dt, always.checked || runButtons.size > 0, field.solid)
+      const busy = !!outdoorActivity(player.position)
+      strike.toggleAttribute('disabled', busy)
+      get('roll').toggleAttribute('disabled', busy)
+      field.dodging = !!player.action
       adventure.advance(dt, player.position, player.facing, player.aim)
       if (adventure.health === 0) {
-        restart(1)
-        get('modeName').textContent = 'Monsters reset'
+        restart(stationAt(player.position))
+        get('modeName').textContent = 'Area reset'
         get('modeName').animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
           duration: 1600,
         })
       }
-      if ((player.moving || adventure.swing) && !show.checked) tips.classList.add('away')
+      intro.tick(Math.min(delta, 100) / 1000)
     }
     const zone = stationAt(player.position)
     if (zone !== current) {
       current = zone
+      intro.show(zone)
       for (const button of jumps)
         button.setAttribute('aria-current', Number(button.dataset.zone) === zone ? 'location' : 'false')
+    }
+    const active = zone >= 4 || field.held || field.remaining > 0
+    drill.hidden = !active
+    if (active) {
+      const status = field.status(player.position)
+      readout.hidden = !status
+      if (readout.textContent !== status) readout.textContent = status
+      use.hidden = !field.held && ![6, 7, 9, 10].includes(zone)
+      cycle.hidden = zone !== 10 || field.held
+      const text = field.label(player.position, player.facing)
+      const span = use.querySelector('span')!
+      if (span.textContent !== text) span.textContent = text
     }
     if (health !== adventure.health) {
       health = adventure.health
@@ -278,6 +373,6 @@ function start(game: Phaser.Scene) {
     }
     strike.classList.toggle('down', Boolean(adventure.swing))
     const pose = travelerPose(player.facing, time, player.stride, player.moving, player.running)
-    scene.render(player.position, pose, time)
+    scene.render(player, pose, time)
   })
 }

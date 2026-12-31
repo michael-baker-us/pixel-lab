@@ -1,3 +1,5 @@
+import { outdoors } from './outdoors.ts'
+import { annex } from './grounds.ts'
 import { Art, random } from './pixel.ts'
 import { C } from './palette.ts'
 import { flower, foliage, stone } from './grove.ts'
@@ -224,8 +226,10 @@ export function ground() {
       p.ctx.drawImage(foliage(1, true, y % 32 === 0).canvas, 152 * d - 18, y - 36)
     }
   }
-  edging(p, -24, -50, 48)
+  annex(p)
+  p.stamp(-4, -35, ['...h...', '..hhh..', '.hhhhh.', 'hhhhhhh', '..hhh..', '..hhh..'], C)
   edging(p, -144, 204, 288)
+  outdoors(p)
   for (const { x, y } of obstacles) {
     p.oval(x, y + 2, 8, 4, C.g)
     p.ctx.drawImage(stone(0).canvas, x - 8, y - 12)

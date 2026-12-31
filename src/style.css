@@ -29,7 +29,6 @@ canvas {
 header,
 nav,
 .panel:not(dialog),
-.keys,
 label {
   display: flex;
   align-items: center;
@@ -39,10 +38,11 @@ header {
   top: max(env(safe-area-inset-top), 24px);
   left: 26px;
   right: 26px;
-  justify-content: space-between;
+  gap: 12px;
   pointer-events: none;
 }
 nav {
+  margin-left: auto;
   gap: 12px;
   pointer-events: auto;
 }
@@ -85,20 +85,6 @@ button:focus-visible {
   outline: 3px solid white;
   outline-offset: 6px;
 }
-#tips {
-  position: fixed;
-  bottom: max(24px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 11px 16px 13px;
-  gap: 10px;
-  pointer-events: none;
-  white-space: nowrap;
-  transition: opacity 0.35s;
-}
-.keys {
-  gap: 4px;
-}
 kbd {
   font:
     21px/22px 'Jersey 10',
@@ -109,24 +95,12 @@ kbd {
   color: var(--paper);
   background: var(--ink);
 }
-i {
-  background: var(--ink);
-  width: 2px;
-  height: 20px;
-  margin: 0 4px;
-}
-#tips.away {
-  opacity: 0;
-}
 #touch {
   display: none;
 }
 @media (pointer: coarse) {
   #touch {
     display: block;
-  }
-  #tips {
-    bottom: calc(164px + env(safe-area-inset-bottom));
   }
   #pad,
   #runKey {
@@ -227,6 +201,7 @@ dialog[open] {
 }
 dialog section {
   overflow: auto;
+  max-height: calc(87dvh - 48px);
   min-height: 0;
 }
 dialog:has(#guide[hidden]) {
@@ -255,7 +230,7 @@ p {
 .chart {
   position: relative;
   border: 3px solid var(--ink);
-  width: min(100% - 6px, 70dvh);
+  width: calc(100% - 6px);
   margin: auto;
 }
 .chart canvas {
@@ -311,17 +286,9 @@ input {
   nav canvas {
     width: 24px;
   }
-  #tips {
-    font-size: 20px;
-    gap: 5px;
-    padding: 8px;
-  }
   kbd {
     font-size: 18px;
     padding: 0 2px;
-  }
-  i {
-    margin: 0;
   }
 }
 
@@ -333,18 +300,13 @@ body.mono {
 }
 #modeName {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 26px;
   top: max(86px, calc(62px + env(safe-area-inset-top)));
   opacity: 0;
   pointer-events: none;
   padding: 10px 16px;
 }
 @media (max-width: 360px) {
-  #tips {
-    font-size: 17px;
-    gap: 3px;
-  }
   dialog {
     padding: 18px 14px;
     font-size: 21px;
@@ -385,9 +347,6 @@ kbd {
   color: var(--ink);
   background: var(--paper);
 }
-i {
-  background: #cf9959;
-}
 #strike {
   position: fixed;
   bottom: max(73px, env(safe-area-inset-bottom));
@@ -421,143 +380,662 @@ i {
     width: 24px;
   }
 }
-@media (pointer: fine) and (max-width: 510px) {
-  #tips {
-    font-size: 17px;
-    gap: 4px;
-  }
-  #walkStyle,
-  #tips i:last-of-type,
-  #tips kbd:last-of-type:not(.keys kbd) {
-    display: none;
-  }
-}
-@media (pointer: coarse) and (max-height: 500px) {
-  #tips {
-    bottom: 14px;
-    font-size: 17px;
-  }
+[hidden] {
+  display: none !important;
 }
 
-.stations {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 4px;
-  height: 45px;
-  gap: 3px;
-  pointer-events: auto;
-}
-.stations button,
-#reset {
+#map,
+#reset,
+#labToggle,
+#help {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 0 12px;
-  height: 100%;
-  background: none;
-  color: var(--paper);
-}
-.stations button:hover,
-.stations button[aria-current='location'] {
+  padding: 0 10px;
+  width: auto;
   color: var(--ink);
   background: var(--paper);
 }
-.stations button:hover kbd,
-.stations button[aria-current='location'] kbd,
-#reset kbd {
+#help {
+  pointer-events: auto;
+  width: 40px;
+  height: 45px;
+  font-size: 29px;
+}
+#help[aria-expanded='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+#reset kbd,
+#map kbd,
+#labToggle kbd,
+#hub kbd,
+#drill kbd {
   background: var(--ink);
   color: var(--paper);
 }
-.stations button[data-zone='1'] kbd {
-  background: #ae403f;
-  color: #fff1c9;
+#labToggle[aria-expanded='true'] {
+  background: var(--ink);
+  color: var(--paper);
 }
-.stations button[data-zone='2'] kbd {
+#lab {
+  position: fixed;
+  z-index: 5;
+  top: 86px;
+  right: 24px;
+  width: min(310px, 90vw);
+  padding: 18px;
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+}
+#lab:not([hidden]) {
+  display: block;
+}
+#lab h1 {
+  font-size: 32px;
+  margin-bottom: 6px;
+}
+#lab h2 {
+  font-size: 26px;
+  margin: 16px 0 0;
+  font-weight: 400;
+}
+#lab label {
+  padding: 6px 0;
+  border-bottom: 1px solid #ae9664;
+}
+#lab input {
+  margin: 0;
+  cursor: pointer;
+}
+#sliders label {
+  flex-wrap: wrap;
+}
+#sliders input {
+  width: 100%;
+  height: 19px;
+}
+#lab select {
+  font-size: 21px;
+}
+#lab button:not(#closeLab),
+#destinations button {
+  padding: 6px 10px;
+  color: var(--paper);
+  background: var(--ink);
+}
+#lab button:not(#closeLab) {
+  width: 100%;
+  margin-top: 10px;
+}
+#lab #spawn {
   background: #27785b;
   color: #fff1c9;
 }
-.stations button[data-zone='3'] kbd {
-  background: #365275;
-  color: #fff1c9;
+#closeLab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 32px;
+  background: none;
 }
-#reset {
-  width: auto;
-  height: 45px;
-  color: var(--ink);
+#drill {
+  position: fixed;
+  gap: 12px;
+  bottom: 24px;
+  left: 26px;
+  color: var(--paper);
+  background: var(--ink);
+  padding: 9px 12px;
+  width: max-content;
+  max-width: 92vw;
+  font-size: 22px;
+  text-align: center;
+}
+#drill button {
+  white-space: nowrap;
   background: var(--paper);
+  color: var(--ink);
+  padding: 4px 9px;
 }
-#hub {
+.chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 2px solid var(--paper);
   background: var(--ink);
   color: var(--paper);
-  padding: 6px 14px;
-  margin-top: 14px;
+  box-shadow: 0 2px 0 var(--ink);
 }
-@media (max-width: 950px) {
-  .stations {
-    top: 60px;
-  }
-  #modeName {
-    top: 136px;
+.chart button:hover {
+  background: #27785b;
+}
+#pin {
+  z-index: 1;
+  pointer-events: none;
+  width: 9px;
+  height: 9px;
+}
+#destinations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 14px auto 0;
+}
+#destinations button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+#destinations button:hover,
+#destinations button[aria-current='location'] {
+  background: #27785b;
+  color: #fff1c9;
+}
+#hub kbd {
+  color: var(--ink);
+  background: var(--paper);
+  margin-right: 6px;
+}
+#guide {
+  scrollbar-width: thin;
+}
+#roll {
+  position: fixed;
+  right: 23px;
+  bottom: 16px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  width: 58px;
+  height: 54px;
+  color: var(--paper);
+  background: var(--pad, #27785b);
+  touch-action: none;
+}
+@media (max-width: 760px), (max-height: 500px), (pointer: coarse) {
+  nav kbd {
+    display: none;
   }
 }
 @media (max-width: 620px), (max-height: 500px) {
-  #reset {
+  #help {
     height: 39px;
-    padding: 0 9px;
+    width: 34px;
   }
-  .stations {
-    top: 54px;
-    height: 38px;
+  header,
+  nav {
+    gap: 10px;
   }
-  .stations button {
+  #map,
+  #labToggle,
+  #reset {
     padding: 0 8px;
     gap: 5px;
-    font-size: 21px;
   }
-  #modeName {
-    top: 122px;
+  #map canvas {
+    width: 20px;
   }
-}
-@media (pointer: coarse), (max-width: 460px) {
-  #reset kbd,
-  .stations kbd {
-    display: none;
+  #destinations button {
+    font-size: 20px;
+    gap: 5px;
+    padding: 6px;
   }
-  .stations button {
-    padding: 0 12px;
+  #menu {
+    padding: 18px 12px;
+    width: min(94vw, 470px);
   }
-}
-@media (max-height: 500px) and (max-width: 950px) {
-  .stations {
-    top: 0;
+  #menu h1 {
+    font-size: 30px;
+    margin-bottom: 12px;
   }
-  .stations button {
-    padding: 0 6px;
-  }
-  #modeName {
-    top: 74px;
+  #lab {
+    top: 14px;
+    right: 14px;
+    max-height: calc(100dvh - 28px);
   }
 }
-@media (max-width: 640px) and (max-height: 500px) {
-  .stations {
-    top: 50px;
-  }
-}
-
-@media (max-width: 360px) {
+@media (max-width: 510px) {
   header {
-    left: 9px;
-    right: 9px;
+    left: 10px;
+    right: 10px;
   }
+  header,
   nav {
     gap: 9px;
   }
-  .stats {
+  #labToggle,
+  #reset,
+  #map {
+    font-size: 21px;
     padding: 0 6px;
+  }
+  .stats {
+    padding: 0 7px;
     gap: 2px;
   }
+  #hearts canvas {
+    width: 60px;
+  }
+  #gem {
+    margin-left: 2px;
+  }
+  #gem canvas {
+    width: 20px;
+  }
+  #map kbd {
+    display: none;
+  }
+}
+@media (max-width: 425px) {
+  #mapIcon {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
   #reset {
-    padding: 0 6px;
+    font-size: 0;
+    gap: 0;
+    min-width: 33px;
+  }
+  #reset::after {
+    content: '↻';
+    font: 23px/1 sans-serif;
+  }
+  #labToggle,
+  #map {
+    padding: 0 5px;
+  }
+  #hearts canvas {
+    width: 54px;
+  }
+  .stats {
+    font-size: 21px;
+    padding: 0 4px;
+  }
+  #help {
+    width: 29px;
+  }
+}
+@media (max-width: 360px) {
+  #roll {
+    right: 14px;
+  }
+  #runKey {
+    right: 85px;
+  }
+  #strike {
+    right: 14px;
+  }
+  #pad {
+    left: 10px;
+    width: 115px;
+    height: 115px;
+  }
+}
+@media (pointer: coarse) {
+  #drill {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(166px + env(safe-area-inset-bottom));
+    font-size: 19px;
+    gap: 7px;
+    padding: 7px 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #readout {
+    width: 100%;
+  }
+  #drill kbd {
+    display: none;
+  }
+  #drill button {
+    min-width: 105px;
+    padding: 7px;
+    font-size: 22px;
+  }
+  #labToggle kbd,
+  #reset kbd {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (min-width: 690px) {
+  #drill {
+    bottom: 15px;
+    max-width: 45vw;
+  }
+  #modeName {
+    top: 75px;
+  }
+}
+
+@media (max-width: 620px) {
+  .chart {
+    width: calc(100% - 6px);
+  }
+}
+@media (max-width: 740px) and (pointer: fine) {
+  #drill {
+    flex-wrap: wrap;
+    justify-content: center;
+    font-size: 19px;
+  }
+}
+@media (max-height: 610px) and (pointer: coarse) and (orientation: portrait) {
+  #drill {
+    bottom: 162px;
+    font-size: 17px;
+  }
+  #drill button {
+    font-size: 19px;
+    padding: 5px;
+  }
+}
+
+.chart #pin {
+  transform: translate(-50%, -23px);
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 4px var(--ink);
+}
+#pin::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  border: 5px solid transparent;
+  border-top: 8px solid var(--ink);
+}
+@media (max-width: 345px) {
+  .chart button {
+    width: 24px;
+    height: 24px;
+    font-size: 20px;
+  }
+  #destinations button {
+    font-size: 18px;
+    padding: 4px;
+  }
+}
+
+/* Anchor the area picker to the right edge. Settings keep the centered layout. */
+#menu:has(#guide:not([hidden])) {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  padding: 20px;
+  width: min(426px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  text-align: left;
+}
+#guide {
+  max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+}
+#guide h1 {
+  font-size: 33px;
+  margin-bottom: 14px;
+}
+#hub {
+  margin-top: 12px;
+  width: 100%;
+  padding: 9px;
+  background: var(--ink);
+  color: var(--paper);
+}
+#destinations button {
+  min-height: 42px;
+  line-height: 1;
+}
+#menu:has(#guide:not([hidden]))::backdrop {
+  background: #142e2a4f;
+}
+#menu:has(#guide:not([hidden])) .close {
+  top: 12px;
+  right: 16px;
+  padding: 0;
+  width: 36px;
+}
+#menu:has(#guide:not([hidden])) .close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+@media (max-width: 430px) {
+  #menu:has(#guide:not([hidden])) {
+    padding: 14px;
+  }
+  #guide h1 {
+    font-size: 28px;
+  }
+  #menu:has(#guide:not([hidden])) .close {
+    top: 8px;
+    right: 10px;
+  }
+}
+@media (max-height: 670px) and (min-width: 600px) {
+  #menu:has(#guide:not([hidden])) {
+    width: 368px;
+  }
+  #guide h1 {
+    font-size: 28px;
+  }
+  #destinations button {
+    min-height: 34px;
+    font-size: 20px;
+  }
+  #guide .chart {
+    width: min(100% - 6px, max(240px, calc(140dvh - 580px)));
+  }
+}
+@media (max-height: 510px) {
+  #guide .chart {
+    width: calc(100% - 6px);
+    margin: 12px auto 0;
+  }
+  #guide {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #guide[hidden] {
+    display: none;
+  }
+  #guide > * {
+    flex-shrink: 0;
+  }
+  #guide .chart {
+    order: 1;
+  }
+  #destinations {
+    margin: 4px 0 0;
+    gap: 5px;
+  }
+  #destinations button {
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 20px;
+  }
+  #guide h1 {
+    font-size: 27px;
+    margin-bottom: 6px;
+  }
+  #hub {
+    margin-top: 6px;
+    padding: 5px;
+    font-size: 20px;
+  }
+  #menu:has(#guide:not([hidden])) {
+    padding: 12px 16px;
+  }
+  #menu:has(#guide:not([hidden])) .close {
+    top: 6px;
+  }
+  #guide {
+    max-height: calc(100dvh - 58px);
+  }
+}
+#tips {
+  position: fixed;
+  left: 26px;
+  top: max(84px, calc(env(safe-area-inset-top) + 60px));
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+  padding: 12px 16px 15px;
+  font-size: 22px;
+  max-width: min(400px, 100vw - 32px);
+}
+#tips h2 {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  color: #ffd579;
+  margin: 0 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#tips h2 span {
+  font-size: 21px;
+  line-height: 23px;
+  min-width: 23px;
+  text-align: center;
+  background: #ffd579;
+  color: var(--ink);
+}
+#tips div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.03;
+}
+#tips kbd {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.mono #tips h2 {
+  color: var(--paper);
+}
+.mono #tips h2 span {
+  background: var(--paper);
+}
+@media (max-width: 820px), (max-height: 580px) {
+  #tips {
+    left: 16px;
+    top: max(68px, calc(env(safe-area-inset-top) + 53px));
+    font-size: 19px;
+    padding: 9px 11px 11px;
+    gap: 5px;
+  }
+  #tips h2 {
+    font-size: 24px;
+  }
+  #tips kbd {
+    font-size: 18px;
+    padding: 0 4px;
+  }
+  #modeName {
+    top: auto;
+    bottom: 92px;
+    right: 16px;
+  }
+}
+@media (min-width: 621px) and (max-width: 820px) and (min-height: 581px) {
+  #tips {
+    top: 83px;
+    left: 26px;
+  }
+}
+@media (max-height: 500px) {
+  #tips {
+    font-size: 17px;
+    max-width: 42vw;
+    gap: 4px;
+  }
+  #tips kbd {
+    font-size: 16px;
+    line-height: 18px;
+  }
+  #tips h2 {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 350px) {
+  header {
+    left: 6px;
+    right: 6px;
+  }
+  nav,
+  header {
+    gap: 7px;
+  }
+  #map,
+  #labToggle {
+    padding: 0 4px;
+    font-size: 19px;
+  }
+  #settings {
+    width: 30px;
+    padding: 0;
+  }
+  #gem canvas {
+    width: 14px;
+  }
+  #hearts canvas {
+    width: 47px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #drill {
+    bottom: 12px;
+    max-width: 46vw;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 690px) {
+  #drill {
+    left: 48%;
+    gap: 4px;
+    padding: 5px;
+    font-size: 17px;
+  }
+  #drill button {
+    min-width: 90px;
+    font-size: 19px;
+    padding: 6px;
+  }
+  #pad {
+    width: 115px;
+    height: 115px;
+    bottom: 12px;
+  }
+  #tips {
+    top: 66px;
+    padding: 6px 9px;
+    gap: 3px;
+  }
+  #tips div {
+    gap: 6px;
+  }
+}
+
+#strike:disabled,
+#roll:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (min-width: 600px) and (min-height: 511px) and (max-height: 820px) {
+  #guide .chart {
+    width: min(100% - 6px, max(235px, calc(104dvh - 457px)));
+  }
+  #destinations button {
+    min-height: 36px;
+    padding: 4px 7px;
   }
 }

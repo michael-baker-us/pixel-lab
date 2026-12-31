@@ -3,6 +3,7 @@ import * as Phaser from 'phaser'
 import {
   at,
   stations,
+  outdoorActivity,
   stationAt,
   nests,
   halfWidth,
@@ -329,4 +330,109 @@ test('free walk slides along a wall when only one axis is blocked', () => {
   w.advance(9 / 60, false, [])
   assert.closeTo(w.position.x, 2 * tile + 9 * Math.SQRT1_2, 1e-6)
   assert.equal(w.position.y, -21)
+})
+
+test('all controllers can vault the ledge, while rolling respects ledges and props', () => {
+  for (const mode of ['free', 'grid', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    w.reset(stations[9], 'north')
+    assert.ok(w.maneuver('jump', []))
+    for (let i = 0; i < 24; i++) w.advance(1 / 60, false, [])
+    assert.deepEqual(w.position, at(-14, 8))
+    w.reset(stations[9], 'north')
+    assert.ok(w.maneuver('roll', []))
+    w.advance(0.4, false, [])
+    assert.ok(w.position.y >= 155)
+    w.reset(spawn, 'east')
+    assert.ok(w.maneuver('roll', [at(1, 0)]))
+    w.advance(0.4, false, [at(1, 0)])
+    assert.ok(w.position.x <= 4)
+  }
+})
+test('mud slows travel, ice slides after release, and speed tuning affects all modes', () => {
+  for (const mode of ['free', 'grid', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    w.reset(at(10, -10), 'east')
+    w.press('right', 'east')
+    w.advance(10 / 60, false, [])
+    assert.equal(w.position.x, 164)
+    w.reset(at(12, -10), 'east')
+    w.press('right', 'east')
+    w.advance(5 / 60, false, [])
+    const x = w.position.x
+    w.release('right')
+    w.advance(5 / 60, false, [])
+    assert.ok(w.position.x > x)
+    w.reset()
+    w.speed = 2
+    w.press('right', 'east')
+    w.advance(8 / 60, false, [])
+    assert.deepEqual(w.position, at(1, 0))
+    w.speed = 1
+  }
+})
+
+test('all movement modes can scale the ladder and vines, but not bare cliff', () => {
+  for (const mode of ['free', 'grid', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    const travel = (dir: 'north' | 'west' | 'south', frames: number) => {
+      w.press(dir, dir)
+      for (let i = 0; i < frames; i++) w.advance(1 / 60, false, [])
+      w.release(dir)
+      for (let i = 0; i < 28; i++) w.advance(1 / 60, false, [])
+    }
+    w.reset(stations[11])
+    travel('north', 45)
+    assert.equal(outdoorActivity(w.position), 'climb')
+    assert.isFalse(w.maneuver('roll', []))
+    travel('north', 110)
+    assert.isBelow(w.position.y, 264)
+    travel('south', 155)
+    assert.isAbove(w.position.y, 328)
+    w.reset(at(-13, 21))
+    travel('north', 90)
+    assert.isAbove(w.position.y, 328)
+    w.reset(at(-6, 21))
+    travel('north', 90)
+    assert.closeTo(w.position.y, 304, 5)
+    travel('west', 90)
+    assert.closeTo(w.position.x, -128, 4)
+    travel('north', 110)
+    assert.isBelow(w.position.y, 264)
+  }
+})
+
+test('walking just off center still catches a ladder', () => {
+  for (const mode of ['free', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    w.reset({ x: -169, y: 336 })
+    w.press('up', 'north')
+    for (let i = 0; i < 30; i++) w.advance(1 / 60, false, [])
+    assert.equal(outdoorActivity(w.position), 'climb')
+    assert.closeTo(w.position.x, -176, 1)
+  }
+})
+
+test('all modes enter the pool, swim faster on run, and walk out again', () => {
+  for (const mode of ['free', 'grid', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    let normal = 0
+    for (const fast of [false, true]) {
+      w.reset(stations[12])
+      w.press('east', 'east')
+      for (let i = 0; i < 50; i++) w.advance(1 / 60, fast, [])
+      assert.equal(outdoorActivity(w.position), 'swim')
+      assert.isFalse(w.maneuver('roll', []))
+      if (!fast) normal = w.position.x
+      else assert.isAbove(w.position.x, normal)
+      for (let i = 0; i < 320; i++) w.advance(1 / 60, fast, [])
+      assert.isAbove(w.position.x, 264)
+      assert.isUndefined(outdoorActivity(w.position))
+    }
+  }
 })

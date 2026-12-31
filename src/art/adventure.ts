@@ -119,7 +119,7 @@ function blade(p: Art, angle: number, lit: boolean) {
 }
 
 type Action = ReturnType<typeof swordPose>
-function slash(p: Art, action: Action, s: Swing) {
+function slash(p: Art, action: Action, s: Swing, range: number) {
   const { angle, extension, trail, charged } = action
   if (!extension) return
   const cos = Math.cos(angle),
@@ -140,7 +140,7 @@ function slash(p: Art, action: Action, s: Swing) {
   if (trail) {
     for (let i = 0; i < 1; i += 0.022) {
       const a = angle + trail * eighth * i
-      const r = extension + 16 - 3 * i
+      const r = extension + range - 9 - 3 * i
       const h = -7 + Math.round(Math.sin(a) * lift)
       const arcX = Math.round(Math.cos(a) * r) + offset(a)
       const arcY = h + Math.round(Math.sin(a) * r)
@@ -154,6 +154,7 @@ function slash(p: Art, action: Action, s: Swing) {
   p.line(armX - 1, armY - 1, x - 1, y - 1, C.e, 3)
   p.ctx.save()
   p.ctx.translate(x, y)
+  p.ctx.scale((range - 8) / 17, (range - 8) / 17)
   blade(p, angle, lit)
   if (charged) {
     const r = lit ? 3 : 1
@@ -165,7 +166,7 @@ function slash(p: Art, action: Action, s: Swing) {
   p.ctx.restore()
 }
 
-export function ranger(p: Art, pose: Pose, s?: Swing, block = false) {
+export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25, shadow = true) {
   const action = s && swordPose(s)
   const facing = action?.facing ?? pose.facing
   const side = facing === 'east' || facing === 'west',
@@ -174,9 +175,9 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false) {
   const walking = !planted && (pose.activity === 'walk' || pose.activity === 'run')
   const step = walking && pose.frame % 4 < 2 ? (pose.frame < 4 ? 1 : -1) : 0
   const lean = action?.lean ?? (block ? -1 : 0)
-  p.oval(0, -1, 7, 2, C.d)
+  if (shadow) p.oval(0, -1, 7, 2, C.d)
   const behind = action && Math.sin(action.angle) < -0.35
-  if (s && action && behind) slash(p, action, s)
+  if (s && action && behind) slash(p, action, s, range)
   p.ctx.save()
   if (facing === 'west') p.ctx.scale(-1, 1)
   if (back) shield(p, side, back, !!action?.extension, block)
@@ -209,6 +210,70 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false) {
     ['.....kkkkkkk', '..kkkaaaarrr', 'kkaaaarrrkkk', 'kraarkkk....', 'kkk.........'],
     C,
   )
+  head(p, side, back, !s && pose.eyes !== 'open')
+  p.stamp(-5, -11, ['kaaaaaaaak', '.kraayaark', '..krryrkk.', '...kkk....'], C)
+  if (!s && pose.activity !== 'wave') {
+    p.stamp(side ? -3 : back ? 3 : -7, -8 + step, ['.kkk.', 'keedk', 'kffsk', 'kssk.', '.kkk.'], C)
+  }
+  if (!back) shield(p, side, back, !!action?.extension, block)
+  if (pose.activity === 'wave' && !s && !back)
+    p.stamp(-9, -15, ['.kk.', 'kffk', 'kffk', '.kek', '.kek', '..kk'], C)
+  p.ctx.restore()
+  if (s && action && !behind) slash(p, action, s, range)
+}
+
+export function wisp(p: Art, e: Adventure['enemies'][number]) {
+  p.oval(0, -1, 7, 2, C.d)
+  const rise = Math.round(e.hop * 5)
+  p.ctx.translate(0, -rise)
+  const c =
+    e.hurt > 0 && Math.floor(e.hurt * 30) % 2
+      ? { ...C, u: C.w, z: C.w, r: C.y }
+      : { ...C, u: e.swift ? C.e : e.hp === 2 ? C.r : C.x, z: e.swift ? C.c : e.hp === 2 ? C.o : C.X }
+  p.stamp(
+    -8,
+    -13,
+    [
+      '..kk........kk..',
+      '..kykk....kkyk..',
+      '..ktyykkkkyytk..',
+      '..kkzzzzzzzzkk..',
+      '..kzzwwzzzzzuk..',
+      '.kzzzzzzzzzzuuk.',
+      '.kzukkuuuukkuuk.',
+      'kzuukkkkkkkkuuuk',
+      'kzuukwykkywkuuuk',
+      'kuuukkkkkkkkuuuk',
+      'kuuurruuuurruuuk',
+      '.kkuuuuuuuuuukk.',
+      '..kkkkkkkkkkkk..',
+    ],
+    c,
+  )
+}
+
+export function effects(p: Art, game: Adventure) {
+  for (const gem of game.drops) {
+    const y = gem.y - 11 - Math.abs(Math.sin(gem.age * 5)) * 3
+    p.oval(gem.x, gem.y - 1, 4, 1, C.g)
+    p.stamp(
+      Math.round(gem.x) - 4,
+      Math.round(y),
+      ['..kkkk..', '.kywwyk.', 'kywwyyok', 'kyyoytok', 'kyooytok', 'kyooytok', '.kyootk.', '..kkkk..'],
+      C,
+    )
+  }
+  for (const part of game.particles) {
+    if (part.kind === 'leaf') p.stamp(Math.round(part.x), Math.round(part.y), ['.dl', 'lgd', 'gd.'], C)
+    else {
+      const n = part.age < 0.12 ? 2 : 1
+      p.rect(part.x - n, part.y, 2 * n + 1, 1, C.y)
+      p.rect(part.x, part.y - n, 1, 2 * n + 1, C.w)
+    }
+  }
+}
+
+function head(p: Art, side: boolean, back: boolean, blink: boolean) {
   p.stamp(
     -7,
     -20,
@@ -268,69 +333,79 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false) {
     ],
     C,
   )
-  if (!back && !s && pose.eyes !== 'open')
+  if (!back && blink)
     for (const x of side ? [3] : [-3, 2]) {
       p.rect(x, -14, 1, 2, C.f)
       p.rect(x, -13, 2, 1, C.k)
     }
-  p.stamp(-5, -11, ['kaaaaaaaak', '.kraayaark', '..krryrkk.', '...kkk....'], C)
-  if (!s && pose.activity !== 'wave') {
-    p.stamp(side ? -3 : back ? 3 : -7, -8 + step, ['.kkk.', 'keedk', 'kffsk', 'kssk.', '.kkk.'], C)
-  }
-  if (!back) shield(p, side, back, !!action?.extension, block)
-  if (pose.activity === 'wave' && !s && !back)
-    p.stamp(-9, -15, ['.kk.', 'kffk', 'kffk', '.kek', '.kek', '..kk'], C)
-  p.ctx.restore()
-  if (s && action && !behind) slash(p, action, s)
 }
 
-export function wisp(p: Art, e: Adventure['enemies'][number]) {
-  p.oval(0, -1, 7, 2, C.d)
-  const rise = Math.round(e.hop * 5)
-  p.ctx.translate(0, -rise)
-  const c =
-    e.hurt > 0 && Math.floor(e.hurt * 30) % 2
-      ? { ...C, u: C.w, z: C.w, r: C.y }
-      : { ...C, u: e.hp === 2 ? C.r : C.x, z: e.hp === 2 ? C.o : C.X }
+export function climbing(p: Art, pose: Pose) {
+  const phase = pose.activity === 'idle' ? 0 : Math.sin((pose.frame * Math.PI) / 4)
+  // Cling to the wall while stopped. Opposite hands and feet move together.
+  for (const d of [-1, 1]) {
+    const lift = Math.round(d * phase * 4)
+    p.stamp(d * 4 - 2, -5 - lift, ['kkkk', 'kbbk', 'ktbk', 'khhk', 'kkkk'], C)
+    const y = -14 + lift
+    p.line(d * 5 - 2, -11, d * 8 - 2, y, C.k, 5)
+    p.line(d * 5 - 1, -10, d * 8 - 1, y + 1, C.e, 3)
+    p.stamp(d * 8 - 2, y - 2, ['.kkk.', 'kffsk', 'ksssk', '.kkk.'], C)
+  }
+  p.ctx.translate(0, Math.round(-Math.abs(phase)))
   p.stamp(
-    -8,
+    -6,
     -13,
     [
-      '..kk........kk..',
-      '..kykk....kkyk..',
-      '..ktyykkkkyytk..',
-      '..kkzzzzzzzzkk..',
-      '..kzzwwzzzzzuk..',
-      '.kzzzzzzzzzzuuk.',
-      '.kzukkuuuukkuuk.',
-      'kzuukkkkkkkkuuuk',
-      'kzuukwykkywkuuuk',
-      'kuuukkkkkkkkuuuk',
-      'kuuurruuuurruuuk',
-      '.kkuuuuuuuuuukk.',
-      '..kkkkkkkkkkkk..',
+      '.kkkkkkkkkk.',
+      'kceeeeeeeedk',
+      'keccccceeedk',
+      'keeeeeeeeedk',
+      'kdeeeeeeeddk',
+      'kddeeeeedddk',
+      'khhhyyhhhhhk',
+      'kdeeeeeeeddk',
+      'kkkkkkkkkkkk',
     ],
-    c,
+    C,
   )
+  head(p, false, true, false)
+  p.stamp(-6, -11, ['kaaaaaaaaaak', 'kkrrrrrrrrkk', '.krrakkkkk..', 'kraark......', 'kkkkk.......'], C)
 }
 
-export function effects(p: Art, game: Adventure) {
-  for (const gem of game.drops) {
-    const y = gem.y - 11 - Math.abs(Math.sin(gem.age * 5)) * 3
-    p.oval(gem.x, gem.y - 1, 4, 1, C.g)
-    p.stamp(
-      Math.round(gem.x) - 4,
-      Math.round(y),
-      ['..kkkk..', '.kywwyk.', 'kywwyyok', 'kyyoytok', 'kyooytok', 'kyooytok', '.kyootk.', '..kkkk..'],
-      C,
-    )
-  }
-  for (const part of game.particles) {
-    if (part.kind === 'leaf') p.stamp(Math.round(part.x), Math.round(part.y), ['.dl', 'lgd', 'gd.'], C)
-    else {
-      const n = part.age < 0.12 ? 2 : 1
-      p.rect(part.x - n, part.y, 2 * n + 1, 1, C.y)
-      p.rect(part.x, part.y - n, 1, 2 * n + 1, C.w)
+export function swimming(p: Art, pose: Pose, t: number) {
+  const moving = pose.activity !== 'idle'
+  const bob = Math.round(Math.sin(t * 5))
+  const side = pose.facing === 'west' || pose.facing === 'east'
+  const back = pose.facing === 'north'
+  const stroke = moving ? (pose.frame * Math.PI) / 4 : 0
+  if (pose.facing === 'west') p.ctx.scale(-1, 1)
+  const ripple = Math.floor(t * 5) % 2
+  p.oval(0, 0, 10, 4, C.n)
+  p.oval(0, 0, 9, 3, C.m)
+  if (moving) {
+    for (const d of [-1, 1]) {
+      const y = back ? 5 : -6
+      if (side) p.stamp(-15, 2 * d + ripple, ['.ii....cc', '...cccc..'], C)
+      else p.stamp(7 * d - 2, y + ripple, ['.cii.', 'c...c'], C)
     }
   }
+  p.ctx.save()
+  p.ctx.translate(0, 8 + bob)
+  p.stamp(-6, -12, ['.krrrrrrrrk.', 'kaaaaaaaaark', 'kceeeeeeeedk', 'keeeeeeeeedd'], C)
+  head(p, side, back, pose.eyes !== 'open')
+  p.ctx.restore()
+  for (const d of [-1, 1]) {
+    const x = side ? Math.round(4 + Math.cos(stroke) * 6) : d * Math.round(9 + Math.sin(stroke) * 2)
+    const y = side ? 1 : -2 + Math.round(3 * d * Math.cos(stroke))
+    p.stamp(x - 2, y - 2, ['.kkk.', 'kffsk', 'ksssk', 'ciicc'], C)
+    if (side) break
+  }
+  p.stamp(
+    -10,
+    2,
+    ripple
+      ? ['ii..cc........cc..ii', '..cc..iiiiiiii..cc..']
+      : ['.ccc............ccc.', '....iiicccccciii....'],
+    C,
+  )
 }
