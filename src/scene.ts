@@ -21,6 +21,7 @@ import {
   halfWidth,
   mapHeight,
   mapTop,
+  type Point,
 } from './world.ts'
 
 const clamp = (x: number, range: number) => Math.max(-range, Math.min(range, x))
@@ -31,10 +32,11 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const redraw = new Map<Phaser.Textures.CanvasTexture, () => Art>()
   function texture(name: string, draw: () => Art) {
     const key = 'practice-' + name
-    if (!scene.textures.exists(key)) {
-      const tex = scene.textures.addCanvas(key, draw().canvas)!
-      redraw.set(tex, draw)
-    }
+    // The texture manager outlives a scene. A stale canvas would show the
+    // old sprite while the replacement scene paints into an unattached one.
+    if (scene.textures.exists(key)) scene.textures.remove(key)
+    const tex = scene.textures.addCanvas(key, draw().canvas)!
+    redraw.set(tex, draw)
     return key
   }
   const land = texture('land', ground)
@@ -69,19 +71,37 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       ctx.drawImage(icon.canvas, halfWidth + enemy.home.x - 12, enemy.home.y - mapTop - 21)
     }
   }
-  paint()
-  const waves = [0, 1].map((i) => texture('wave' + i, () => ripple(i)))
-  const water: Phaser.GameObjects.Image[] = []
+  // Ripples share a depth and a two-frame cycle. Draw each body of water
+  // as one layer, preserving the alternating phase of the original tiles.
+  const river: Point[] = []
+  const pond: Point[] = []
   for (let y = 60; y <= 82; y += 11)
     for (let x = -halfWidth + 10; x < halfWidth; x += 22) {
       const cx = x + (y % 2) * 9
-      if (Math.abs(cx) > 34) water.push(scene.add.image(cx, y, waves[0]).setDepth(-900))
+      if (Math.abs(cx) > 34) river.push({ x: cx, y })
     }
-
   for (let y = 264; y <= 344; y += 16)
-    for (let x = 80; x <= 248; x += 28) {
-      water.push(scene.add.image(x + (y % 32 === 8 ? 8 : 0), y, waves[0]).setDepth(-900))
-    }
+    for (let x = 80; x <= 248; x += 28)
+      pond.push({ x: x + (y % 32 === 8 ? 8 : 0), y })
+
+  const water = [river, pond].map((tiles, band) => {
+    const left = Math.min(...tiles.map((p) => p.x)) - 6
+    const top = tiles[0].y - 3
+    const width = Math.max(...tiles.map((p) => p.x)) + 6 - left
+    const height = tiles.at(-1)!.y + 3 - top
+    const frames = [0, 1].map((frame) =>
+      texture('water-' + band + '-' + frame, () => {
+        const layer = new Art(width, height)
+        const waves = [ripple(0), ripple(1)]
+        const phase = frame + (band ? river.length : 0)
+        tiles.forEach(({ x, y }, i) =>
+          layer.ctx.drawImage(waves[(i + phase) % 2].canvas, x - left - 6, y - top - 3),
+        )
+        return layer
+      }),
+    )
+    return { frames, image: scene.add.image(left, top, frames[0]).setOrigin(0).setDepth(-900) }
+  })
   const floats = [false, true].map((done) =>
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
@@ -96,8 +116,23 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       tick: scene.add.image(point.x, point.y, check).setDepth(490).setVisible(false),
     }
   })
-  const blades = [texture('tuft', () => grass(false)), texture('stubble', () => grass(true))]
-  const tufts = adventure.patches.map((p) => scene.add.image(p.x, p.y - 4, blades[0]).setDepth(p.y - 2))
+  // Grass in the same row shares depth. Repaint a row only when a blade
+  // is cut, regrows, or changes palette.
+  const rows = new Map<number, Adventure['patches']>()
+  for (const patch of adventure.patches) {
+    const row = rows.get(patch.y) ?? []
+    row.push(patch)
+    rows.set(patch.y, row)
+  }
+  let blades = [grass(false), grass(true)]
+  const grassRows = Array.from(rows, ([y, patches]) => {
+    const left = Math.min(...patches.map((p) => p.x)) - 5
+    const width = Math.max(...patches.map((p) => p.x)) + 5 - left
+    const art = new Art(width, 12)
+    scene.add.image(left, y - 10, texture('grass-' + y, () => art)).setOrigin(0).setDepth(y - 2)
+    const cut = new Array<boolean>(patches.length)
+    return { art, left, patches, cut }
+  })
   const objects = adventure.practice.props.map((_, i) => {
     const art = new Art(64, 64, 32, 40)
     const image = scene.add.image(
@@ -105,7 +140,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       0,
       texture('prop' + i, () => art),
     )
-    return { art, image }
+    return { art, image, last: '' }
   })
   const monsters = spawnPoints.map((_, i) => {
     const art = new Art(24, 24, 12, 22)
@@ -114,16 +149,12 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       0,
       texture('enemy' + i, () => art),
     )
-    return { art, image }
+    return { art, image, last: '' }
   })
-  const fx = new Art(halfWidth * 2, halfHeight * 2, halfWidth, halfHeight)
-  const sparks = scene.add
-    .image(
-      0,
-      0,
-      texture('effects', () => fx),
-    )
-    .setDepth(500)
+  // Effects are drawn in world coordinates into a camera-sized surface.
+  const fx = new Art(1, 1)
+  const sparks = scene.add.image(0, 0, texture('effects', () => fx)).setOrigin(0).setDepth(500)
+  const fxTexture = sparks.texture as Phaser.Textures.CanvasTexture
 
   const art = new Art(96, 96, 48, 60)
   const sprite = scene.add.image(
@@ -145,7 +176,9 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       tex.context.restore()
     }
     lastPose = ''
-    paint()
+    blades = [grass(false), grass(true)]
+    for (const row of grassRows) row.cut.length = 0
+    for (const entry of [...objects, ...monsters]) entry.last = ''
   }
 
   let w = 0,
@@ -174,6 +207,8 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     canvas.style.left = Math.floor((innerWidth * ratio - w * scale) / 2) / ratio + 'px'
     canvas.style.top = Math.floor((innerHeight * ratio - h * scale) / 2) / ratio + 'px'
     camera.setSize(w, h)
+    fxTexture.setSize(w, h)
+    sparks.setSizeToFrame()
   }
 
   let lastFrame = -1
@@ -278,24 +313,41 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       }
       lastPose = key
     }
-    sprite.setPosition(x, y - 12).setDepth(y + 0.5)
+    // Phaser queues a display-list sort for every depth write, even unchanged ones.
+    sprite.setPosition(x, y - 12)
+    if (sprite.depth !== y + 0.5) sprite.setDepth(y + 0.5)
     sprite.setVisible(recoil || !adventure.invulnerable || Math.floor(impactFrame) % 6 < 4)
-    tufts.forEach((image, i) => {
-      const key = blades[adventure.patches[i].timer > 0 ? 1 : 0]
-      if (image.texture.key !== key) image.setTexture(key)
-    })
+    for (const { patches, cut, art, left } of grassRows) {
+      let changed = false
+      for (let i = 0; i < patches.length; i++) {
+        const trimmed = patches[i].timer > 0
+        if (cut[i] !== trimmed) changed = true
+        cut[i] = trimmed
+      }
+      if (!changed) continue
+      art.ctx.clearRect(0, 0, art.canvas.width, art.canvas.height)
+      patches.forEach((p, i) => art.ctx.drawImage(blades[Number(cut[i])].canvas, p.x - left - 5, 0))
+    }
     const target = lab.useTarget(pos, player.facing)
-    objects.forEach(({ art, image }, i) => {
+    objects.forEach((entry, i) => {
+      const { art, image } = entry
       const o = lab.props[i]
       const visible = Math.abs(cx - o.x) < w / 2 + 32 && Math.abs(cy - o.y) < h / 2 + 40
       image.setVisible(visible)
       if (!visible) return
-      image.setPosition(o.x, o.y - 8).setDepth(o.active && o.kind === 'gate' ? -10 + o.y : o.y)
+      image.setPosition(o.x, o.y - 8)
+      const depth = o.active && o.kind === 'gate' ? o.y - 10 : o.y
+      if (image.depth !== depth) image.setDepth(depth)
+      const selected = o === target && (o.kind === 'block' || o.kind === 'pot')
+      const pose = [o.active, selected, o.kind === 'shooter' && o.timer < 0.42].join()
+      // The guide blinks and waves. Flashing props move and display damage.
+      if (o.kind !== 'guide' && !o.flash && entry.last === pose) return
+      entry.last = o.flash ? '' : pose
       art.ctx.clearRect(-32, -40, 64, 64)
       art.ctx.save()
       prop(art, o, t)
       art.ctx.restore()
-      if (o === target && (o.kind === 'block' || o.kind === 'pot')) {
+      if (selected) {
         art.stamp(
           -4,
           -24,
@@ -304,11 +356,18 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
         )
       }
     })
-    monsters.forEach(({ art, image }, i) => {
+    monsters.forEach((entry, i) => {
+      const { art, image } = entry
       const e = adventure.enemies[i]
-      image.setVisible(Boolean(e?.hp || e?.hurt))
-      if (!image.visible) return
-      image.setPosition(Math.round(e.x), Math.round(e.y) - 10).setDepth(e.y)
+      if (!e || (!e.hp && !e.hurt) || Math.abs(cx - e.x) > w / 2 + 13 || Math.abs(cy - e.y) > h / 2 + 23) {
+        image.setVisible(false)
+        return
+      }
+      image.setVisible(true).setPosition(Math.round(e.x), Math.round(e.y) - 10)
+      if (image.depth !== e.y) image.setDepth(e.y)
+      const pose = [e.swift, e.hp, Math.round(e.hop * 5)].join()
+      if (!e.hurt && entry.last === pose) return
+      entry.last = e.hurt ? '' : pose
       art.ctx.clearRect(-12, -22, 24, 24)
       art.ctx.save()
       wisp(art, e)
@@ -325,7 +384,9 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       ),
     )
     if (sparks.visible) {
-      fx.ctx.clearRect(-halfWidth, -halfHeight, halfWidth * 2, halfHeight * 2)
+      sparks.setPosition(camera.scrollX, camera.scrollY)
+      fx.ctx.setTransform(1, 0, 0, 1, -camera.scrollX, -camera.scrollY)
+      fx.ctx.clearRect(camera.scrollX, camera.scrollY, w, h)
       effects(fx, adventure)
       extras(fx, adventure, player, t)
     }
@@ -346,7 +407,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       }
     })
     if (frame !== lastFrame) {
-      water.forEach((image, i) => image.setTexture(waves[(frame + i) % 2]))
+      water.forEach(({ image, frames }) => image.setTexture(frames[frame % 2]))
       lastFrame = frame
     }
   }

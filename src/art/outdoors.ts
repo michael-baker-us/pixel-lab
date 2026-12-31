@@ -58,16 +58,14 @@ export function outdoors(p: Art) {
       if (ledge) p.stamp(x + 1, y + 9, ['..tttttt....', '.tffffttttt.', 'tttttttttttb', 'bbbbbbbbb...', '..hhhhhhh...'], C)
     }
     // Stagger the larger slabs across the tile seams.
-    for (let x = -296; x < -40;) {
+    for (let x = -296; x <= -46;) {
       const width = Math.min(-40 - x, 13 + Math.floor(rock() * 24))
       const y = 262 + j * 16 + Math.floor(rock() * 5)
-      if (width >= 6) {
-        p.rect(x, y, width, 4, C.h)
-        p.rect(x + 1, y + 2, width - 2, 4, C.t)
-        p.rect(x + 3, y + 1, width - 6, 2, C.t)
-        p.rect(x + 3, y + 2, Math.floor(width / 2), 1, C.f)
-        p.stamp(x, y + 4, ['hb..', 'hhb.', '.hb.', '.hh.', '..h.'], C)
-      }
+      p.rect(x, y, width, 4, C.h)
+      p.rect(x + 1, y + 2, width - 2, 4, C.t)
+      p.rect(x + 3, y + 1, width - 6, 2, C.t)
+      p.rect(x + 3, y + 2, Math.floor(width / 2), 1, C.f)
+      p.stamp(x, y + 4, ['hb..', 'hhb.', '.hb.', '.hh.', '..h.'], C)
       x += width
     }
   }

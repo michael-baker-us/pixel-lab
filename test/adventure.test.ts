@@ -1,4 +1,4 @@
-import { test } from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { Adventure, type Cue } from '../src/adventure.ts'
 import { rings, stations, spawn, openGround, tile, type Facing } from '../src/world.ts'

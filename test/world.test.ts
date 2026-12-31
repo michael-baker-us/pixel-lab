@@ -2,6 +2,8 @@ import { test, assert, beforeAll, afterAll } from 'vitest'
 import * as Phaser from 'phaser'
 import { climbing, ranger } from '../src/art/adventure.ts'
 import { Art } from '../src/art/pixel.ts'
+import { Adventure } from '../src/adventure.ts'
+import { createScene } from '../src/scene.ts'
 import { travelerPose } from '../src/residents.ts'
 import {
   at,
@@ -20,7 +22,7 @@ import {
   spawn,
   tile,
 } from '../src/world.ts'
-import { Walker, actionFrames, runTime, walkTime } from '../src/movement.ts'
+import { Walker, startingMode, actionFrames, runTime, walkTime } from '../src/movement.ts'
 
 let game: Phaser.Game
 let walker: Walker
@@ -840,4 +842,122 @@ test('each ring adds up to one-third of the wheel on the route to the north shor
     walker.advance(1.5, false, [])
     assert.equal(walker.stamina, 1)
   }
+})
+
+test('rounded 60 Hz timestamps do not produce alternating stopped and double steps', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset()
+    walker.switchMode(mode, [])
+    walker.press('right', 'east')
+    for (let frame = 1; frame <= 60; frame++) {
+      walker.advance(frame % 3 === 1 ? 0.0166 : 0.0167, false, [])
+      assert.equal(walker.position.x, frame)
+    }
+  }
+})
+
+test('grid maneuvers wait for the next tile and ice carries one extra step', () => {
+  const w = gridWalker()
+  w.press('east', 'east')
+  w.advance(1 / 60, false, [])
+  w.release('east')
+  assert.isTrue(w.maneuver('roll', []))
+  w.advance(16 / 60, false, [])
+  assert.equal(w.action?.kind, 'roll')
+  assert.deepEqual(w.action?.from, at(1, 0))
+  w.reset(at(12, -9))
+  w.press('north', 'north')
+  w.release('north')
+  w.advance(1, false, [])
+  assert.deepEqual(w.position, at(12, -11))
+})
+
+test('early vertical turns finish a horizontal grip and occupants block the next hold', () => {
+  for (const [x, face, end] of [[-124, 'north', -128], [-100, 'south', -96]] as const) {
+    const w = pixelWalker()
+    w.reset({ x, y: 304 })
+    w.press(face, face)
+    w.advance(5 / 60, false, [])
+    assert.deepEqual(w.position, { x: end, y: 304 })
+    w.advance(10 / 60, false, [{ x: end, y: face === 'north' ? 295 : 313 }])
+    assert.equal(w.position.y, 304)
+  }
+})
+
+test('rolls stop before deep water and a short approach cannot jump through a wall', () => {
+  const w = pixelWalker()
+  w.reset(stations[12], 'east')
+  assert.isFalse(w.maneuver('jump', []))
+  assert.isTrue(w.maneuver('roll', []))
+  w.advance(0.5, false, [])
+  assert.equal(w.position.x, 55)
+  assert.isUndefined(outdoorActivity(w.position))
+})
+
+test('switching to grid mode requires an open tile, and a shove cannot end inside a prop', () => {
+  const w = pixelWalker()
+  const blocked = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => at(x, y)))
+  w.switchMode('grid', blocked)
+  assert.equal(w.mode, 'four')
+  w.switchMode('grid', [])
+  w.knockback({ x: 10, y: 0 }, [{ x: 23, y: 0 }])
+  w.advance(0.5, false, [])
+  assert.deepEqual(w.position, spawn)
+})
+
+test('tapped vine turns work without a held key and ice eventually comes to rest', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset(vineRoute[1])
+    walker.switchMode(mode, [])
+    walker.press('west', 'west')
+    walker.release('west')
+    walker.advance(0.1, false, [])
+    assert.isBelow(walker.position.x, vineRoute[1].x)
+    walker.reset(at(12, -9))
+    walker.press('east', 'east')
+    walker.release('east')
+    walker.advance(1, false, [])
+    const stopped = walker.position.x
+    walker.advance(1, false, [])
+    assert.equal(walker.position.x, stopped)
+  }
+})
+
+test('movement links accept the documented modes and fall back to free walk', () => {
+  for (const mode of ['free', 'four', 'grid'])
+    assert.equal(startingMode('?mode=' + mode), mode)
+  assert.equal(startingMode('?mode=other'), 'free')
+  assert.equal(startingMode(''), 'free')
+})
+
+test('a second walker can use the same collision tiles without sharing movement', () => {
+  const other = new Walker(game.scene.getScenes(true)[0])
+  walker.reset()
+  other.press('up', 'north')
+  other.advance(1 / 60, false, [])
+  assert.equal(other.position.y, -1)
+  assert.deepEqual(walker.position, spawn)
+})
+
+test('a rebuilt scene paints into the active traveler texture and refreshes cut grass', () => {
+  const key = 'practice-traveler'
+  const stale = game.textures.createCanvas(key, 96, 96)!
+  const adventure = new Adventure()
+  const scene = createScene(game.scene.getScenes(true)[0], game.canvas, adventure)
+  scene.resize(1)
+  walker.reset(stations[2])
+  const render = () => scene.render(walker, travelerPose('east', 1, 0, false, false), 1)
+  render()
+  const texture = game.textures.get(key) as Phaser.Textures.CanvasTexture
+  assert.notStrictEqual(texture, stale)
+  assert.isTrue(texture.context.getImageData(0, 0, 96, 96).data.some((v) => v > 0))
+  const patch = adventure.patches[0]
+  const row = game.textures.get('practice-grass-' + patch.y) as Phaser.Textures.CanvasTexture
+  const initial = row.canvas.toDataURL()
+  patch.timer = 1
+  render()
+  assert.notEqual(row.canvas.toDataURL(), initial)
+  patch.timer = 0
+  render()
+  assert.equal(row.canvas.toDataURL(), initial)
 })

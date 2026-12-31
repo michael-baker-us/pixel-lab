@@ -18,11 +18,11 @@ import {
   stationAt,
   type Facing,
 } from './world.ts'
-import { Walker, type Mode } from './movement.ts'
+import { Walker, startingMode, type Mode } from './movement.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const canvas = get<HTMLCanvasElement>('game')
-new Phaser.Game({
+export const game = new Phaser.Game({
   type: Phaser.CANVAS,
   canvas,
   parent: null,
@@ -77,9 +77,7 @@ function start(game: Phaser.Scene) {
       duration: 1500,
     })
   }
-  const requested = new URLSearchParams(location.search).get('mode')
-  if (requested === 'four' || requested === 'free' || requested === 'grid')
-    player.switchMode(requested, [])
+  player.switchMode(startingMode(location.search), [])
   controls.value = player.mode
   controls.onchange = () => changeMode(controls.value as Mode)
   palette.onchange = () => {
@@ -128,6 +126,7 @@ function start(game: Phaser.Scene) {
     cycle = get('cycle'),
     drill = get('drill'),
     readout = get('readout')
+  const useLabel = use.querySelector('span')!
   function interact() {
     if (player.action || adventure.swing) return
     enableEffects()
@@ -362,7 +361,7 @@ function start(game: Phaser.Scene) {
         button.setAttribute('aria-current', Number(button.dataset.zone) === zone ? 'location' : 'false')
     }
     const active = zone >= 4 || field.held || field.remaining > 0
-    drill.hidden = !active
+    if (drill.hidden === active) drill.hidden = !active
     if (active) {
       let status = field.status(player.position)
       if (player.action?.kind === 'rescue') status = 'Out of stamina! · Back to shore'
@@ -370,13 +369,16 @@ function start(game: Phaser.Scene) {
       else if (player.action?.kind === 'fall') status = 'Out of stamina!'
       else if (player.winded && zone === 11 && !outdoorActivity(player.position))
         status = 'Recovering · Wait to grip vines'
-      readout.hidden = !status
+      if (readout.hidden === Boolean(status)) readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
-      use.hidden = !field.held && ![6, 7, 9, 10].includes(zone)
-      cycle.hidden = zone !== 10 || field.held
-      const text = field.label(player.position, player.facing)
-      const span = use.querySelector('span')!
-      if (span.textContent !== text) span.textContent = text
+      const canUse = field.held || [6, 7, 9, 10].includes(zone)
+      const canCycle = zone === 10 && !field.held
+      if (use.hidden === canUse) use.hidden = !canUse
+      if (cycle.hidden === canCycle) cycle.hidden = !canCycle
+      if (canUse) {
+        const text = field.label(player.position, player.facing)
+        if (useLabel.textContent !== text) useLabel.textContent = text
+      }
     }
     if (health !== adventure.health) {
       health = adventure.health

@@ -8,7 +8,8 @@ export function setupLab(adventure: Adventure, enter: () => void) {
   function show(open: boolean) {
     lab.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && focused !== document.body) focused.blur()
   }
   toggle.onclick = () => show(Boolean(lab.hidden))
   document.getElementById('closeLab')!.onclick = () => show(false)

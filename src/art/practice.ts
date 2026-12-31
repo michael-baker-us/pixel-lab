@@ -283,7 +283,7 @@ export function extras(p: Art, a: Adventure, player: Walker, t: number) {
     for (let j = -14; j <= 24; j++) {
       const u = i * 16,
         v = j * 16
-      if (!openGround(u, v) && Math.abs(u - x) < 200 && Math.abs(v - y) < 240)
+      if (Math.abs(u - x) < 200 && Math.abs(v - y) < 240 && !openGround(u, v))
         ctx.strokeRect(u - 8, v - 8, 16, 16)
     }
   for (const o of lab.solid) ctx.strokeRect(o.x - 8, o.y - 6, 16, 12)

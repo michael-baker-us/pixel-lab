@@ -94,7 +94,7 @@ The prototype follows the [Phaser Vite TypeScript template](https://github.com/p
 Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and `npm run dev` to start Vite. Run `npm run build` for type checking and the single-file build.
 
 - `src/practice.ts` manages props, projectiles, interaction prompts and counters. `src/lab.ts` connects the tuning panel to the simulation.
-- `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after the first sword input.
+- `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after a player gesture.
 - `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
 - `src/world.ts` defines stations, monster nests, grass beds and collision cells. Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south.
 - `src/art/ground.ts` draws the field and reads the same rock positions used for collisions. Seeded variation keeps the scenery stable across reloads.
@@ -104,8 +104,13 @@ Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and 
 
 ### Rendering choices
 
-Phaser uses the Canvas renderer in pixel-art mode. Each character has a small canvas texture that changes with its pose. The camera scrolls in whole source pixels. The canvas scales by an integer number of display pixels and crops its outer edges to fit the screen. The collision layer stays hidden beneath the original scene art.
+Phaser uses the Canvas renderer in pixel-art mode. Characters and props reuse textures while their poses stay the same. Water is batched by body of water and grass by row to preserve depth. Particles and hitboxes use a camera-sized canvas. The camera scrolls in whole source pixels. The canvas scales by an integer number of display pixels and crops its outer edges to fit the screen. The collision layer stays hidden beneath the original scene art.
 
 ### Verify
 
-Install test browsers once with `npx playwright install chromium webkit`. Run `npm test` for combat, resets, grass regrowth, resident routines and browser-based Phaser movement, collision and reachability checks. After `npm run build`, run `npm run smoke` to open the file offline in desktop Chromium and mobile-sized WebKit. Screenshots go under `test-results/`. Set `CHROME_CHANNEL=chrome` to use installed Chrome explicitly.
+Install test browsers once with `npx playwright install chromium webkit`. Set `CHROME_CHANNEL=chrome` to use installed Chrome explicitly.
+
+- `npm test` runs Vitest in Node and headless Chromium, including the Phaser scene, controls, gameplay, art and audio.
+- `npm run coverage` enforces 100% statements, branches, functions and lines per TypeScript file under `src/`. Open `test-results/coverage/index.html` for details.
+- `npm run verify` builds, checks coverage and runs `npm run smoke` offline in desktop Chromium and mobile-sized WebKit. Inspect screenshots in `test-results/`.
+- `npm run bench` measures frame callbacks in the latest build. Compare two builds with `npm run bench -- path/to/before.html dist/index.html`. See the [review and benchmark results](docs/review.md).

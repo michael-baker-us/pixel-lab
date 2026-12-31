@@ -101,8 +101,8 @@ export function ground() {
   const trees = [0, 1, 2].map((i) => foliage(i, false, i === 2).canvas)
   for (let y = -H; y < H + 48; y += 24)
     for (let x = -W; x < W + 28; x += 26) {
-      if (y < -55 || y > 225 || Math.abs(x + (y % 48 === 0 ? 10 : 0)) >= 156) {
-        p.ctx.drawImage(trees[Math.floor(rand() * 3)], x - 18 + (y % 48 === 0 ? 10 : 0), y - 37)
+      if (y < -55 || y > 225 || Math.abs(x) >= 156) {
+        p.ctx.drawImage(trees[Math.floor(rand() * 3)], x - 18, y - 37)
       }
     }
   p.rect(-143, -58, 286, 264, C.v)

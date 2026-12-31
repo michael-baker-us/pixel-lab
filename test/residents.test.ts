@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawn, canStand, tile } from '../src/world.ts'
 import { homes, createResidents, updateResidents, travelerPose } from '../src/residents.ts'
@@ -57,4 +57,23 @@ test('a moving pet leaves its old spot and greets a nearby player without enteri
   assert.ok(bun.near)
   assert.equal(bun.pose.activity, 'hop')
   assert.equal(bun.pose.eyes, 'happy')
+})
+
+test('a reserved tile delays a resident until the player clears it', () => {
+  const residents = createResidents()
+  const first = residents[0]
+  const reserved = { x: first.x, y: first.y + tile }
+  updateResidents(residents, spawn, 3.1, 3.1, reserved)
+  assert.equal(first.destination, undefined)
+  updateResidents(residents, spawn, 0.1, 3.2)
+  assert.deepEqual(first.destination, reserved)
+})
+
+test('a nearby pet settles down after greeting the player', () => {
+  const residents = createResidents()
+  const pet = residents.find((a) => a.style === 6)!
+  const pos = { x: pet.x, y: pet.y + tile }
+  for (let i = 0; i < 36; i++) updateResidents(residents, pos, 0.05, i / 20)
+  assert.equal(pet.pose.activity, 'sniff')
+  assert.notEqual(pet.pose.eyes, 'happy')
 })

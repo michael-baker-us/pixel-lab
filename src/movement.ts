@@ -22,6 +22,11 @@ import {
 } from './world.ts'
 
 export type Mode = 'four' | 'free' | 'grid'
+export function startingMode(search: string): Mode {
+  const mode = new URLSearchParams(search).get('mode')
+  return mode === 'four' || mode === 'grid' ? mode : 'free'
+}
+
 export const actionFrames = { roll: 15, jump: 23, recoil: 16, fall: 22, rescue: 30 }
 export const walkTime = 16 / 60,
   runTime = 8 / 60
@@ -330,7 +335,10 @@ export class Walker {
       stairs: 0.7,
     }[surface]
     this.ticks += seconds * 60 * (this.action ? 1 : factor * this.speed)
-    while (this.ticks >= 1 - 1e-8) {
+    // Browser frame timestamps round to fractions of a millisecond. Borrow at
+    // most 0.25 ms to avoid alternating zero and double steps at 60 Hz.
+    // Keep the negative remainder so the simulation never gains time.
+    while (this.ticks >= 1 - 0.00025 * 60) {
       this.ticks--
       if (this.queuedAction && !this.destination) {
         const request = this.queuedAction
@@ -453,7 +461,9 @@ export class Walker {
     let index = 0
     for (const actor of this.actors) {
       for (const pos of [actor, actor.destination]) {
-        if (!pos) continue
+        // Only overlapping 8x6 boots and 16x12 props need Arcade separation.
+        if (!pos || Math.abs(pos.x - this.boots.x - 4) >= 12 || Math.abs(pos.y - this.boots.y - 3) >= 9)
+          continue
         const blocker = (this.blockers[index] ??= this.physics.add.staticBody(0, 0, 16, 12))
         if (blocker.x !== pos.x - 8 || blocker.y !== pos.y - 6) {
           blocker.x = pos.x - 8

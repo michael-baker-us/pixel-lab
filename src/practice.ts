@@ -45,6 +45,15 @@ export type Shot = Point & {
   exploded?: boolean
 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const prompts: Partial<Record<PropKind, string>> = {
+  block: 'Push',
+  pot: 'Lift',
+  guide: 'Talk',
+  switch: 'Flip',
+  gate: 'Check',
+  chest: 'Open',
+  sign: 'Read',
+}
 const props: [PropKind, number, number][] = [
   ['dummy', -14, 0],
   ['dummy', -17, -1],
@@ -128,18 +137,23 @@ export class Practice {
   }
   useTarget(player: Point, facing: Facing) {
     if (this.held) return
-    const kinds: PropKind[] =
-      stationAt(player) === 7 ? ['block', 'pot'] : ['guide', 'switch', 'gate', 'chest', 'sign']
-    const v = directions[facing]
-    return this.props
-      .filter(
-        (p) => kinds.includes(p.kind) && !(p.kind === 'pot' && p.active) && distance(player, p) < 25,
-      )
-      .sort(
-        (a, b) =>
-          distance(a, { x: player.x + v.x * 16, y: player.y + v.y * 16 }) -
-          distance(b, { x: player.x + v.x * 16, y: player.y + v.y * 16 }),
-      )[0]
+    const objects = stationAt(player) === 7
+    const aim = directions[facing]
+    const x = player.x + aim.x * tile
+    const y = player.y + aim.y * tile
+    let closest: Prop | undefined
+    let best = Infinity
+    for (const p of this.props) {
+      if (!prompts[p.kind] || (p.kind === 'pot' && p.active)) continue
+      if (objects !== (p.kind === 'block' || p.kind === 'pot')) continue
+      if ((p.x - player.x) ** 2 + (p.y - player.y) ** 2 >= 25 ** 2) continue
+      const score = (p.x - x) ** 2 + (p.y - y) ** 2
+      if (score < best) {
+        closest = p
+        best = score
+      }
+    }
+    return closest
   }
   label(player: Point, facing: Facing) {
     const zone = stationAt(player)
@@ -148,16 +162,7 @@ export class Practice {
     if (zone === 9) return 'Jump'
     const p = this.useTarget(player, facing)
     if (!p) return 'Use'
-    const labels: Partial<Record<PropKind, string>> = {
-      block: 'Push',
-      pot: 'Lift',
-      guide: 'Talk',
-      switch: 'Flip',
-      gate: 'Check',
-      chest: 'Open',
-      sign: 'Read',
-    }
-    return labels[p.kind] ?? 'Use'
+    return prompts[p.kind]!
   }
   private launch(player: Point, aim: Point, kind: Shot['kind']) {
     const angle = Math.atan2(aim.y, aim.x)
