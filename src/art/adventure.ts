@@ -453,3 +453,44 @@ export function swimming(p: Art, pose: Pose, t: number, submerge = 0) {
     C,
   )
 }
+
+// A bowed spar, stitched cloth panels and two trailing pennants. Shift the
+// ends of the wing on integer rows so banking keeps the pixel outlines sharp.
+export function gliding(p: Art, pose: Pose, bank: number, frame: number, spread: number) {
+  const span = Math.round(10 + 12 * spread)
+  const side = pose.facing === 'east' || pose.facing === 'west'
+  const beat = Math.floor(frame / 6) % 4
+  if (pose.facing === 'west') p.ctx.scale(-1, 1)
+  boot(p, -4, beat === 0 ? -1 : 0)
+  boot(p, 3, beat === 2 ? -1 : 0)
+  cloakAndHead(p, side, pose.facing === 'north', pose.eyes !== 'open', true)
+  const top = -38 + Number(beat === 1)
+  for (const d of [-1, 1]) {
+    const end = top + 11 + d * bank
+    const tip = (span - 1) * d
+    p.line(8 * d, -16, tip, end, C.k)
+    p.line(8 * d, -16, 9 * d, top + 4, C.h)
+    p.line(5 * d, -9, 8 * d, -15, C.k, 3)
+    p.line(5 * d + 1, -9, 8 * d + 1, -15, C.e, 1)
+    p.stamp(8 * d - 1, -18, ['.kkk.', 'kffsk', 'ksssk', '.kkk.'], C)
+    const tail = end + 6 + ((beat + d + 2) % 3)
+    p.line(tip, end, tip + d * 3, tail, C.r, 2)
+    p.line(tip, end, tip + d * 3, tail - 2, C.a)
+  }
+  for (let x = -span; x <= span; x++) {
+    const a = Math.round((Math.abs(x) * 22) / span)
+    const y = top + Math.round((a * a) / 60 + (x / span) * bank)
+    const h = 12 - Math.floor(a / 3)
+    p.rect(x, y, 1, h + 1, C.k)
+    if (a === 22) continue
+    p.rect(x, y + 1, 1, h - 1, a < 8 ? C.e : a < 16 ? C.a : C.o)
+    p.rect(x, y + 1, 1, 1, C.w)
+    p.rect(x, y + h - 2, 1, 2, C.r)
+    p.rect(x, y + h - 2, 1, 1, C.y)
+    if (a === 8 || a === 16) p.rect(x, y + 2, 1, h - 3, C.w)
+  }
+  p.stamp(-5, top + 2, [
+    '.....y.....', '....ywy....', '...ywwwy...', '..ywwywwy..', '.ywwyyywwy.',
+    '..ywwywwy..', '...ywwwy...', '....ywy....', '.....y.....',
+  ], C)
+}

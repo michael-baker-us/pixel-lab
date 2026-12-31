@@ -233,6 +233,28 @@ for (const mobile of [false, true]) {
     await page.screenshot({ path: 'test-results/' + label + '-swimming.png' })
     await press('#reset')
     await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('0 / 3'))
+    if (mobile) await jump(13)
+    else {
+      await page.keyboard.press('p')
+      await checkIntro(13)
+    }
+    await page.waitForSelector('#use:disabled')
+    await page.screenshot({ path: 'test-results/' + label + '-summit.png' })
+    await page.keyboard.down('ArrowRight')
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Falling'))
+    await page.keyboard.up('ArrowRight')
+    await action()
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Gliding'))
+    assert.ok(await page.locator('#strike').isDisabled())
+    await page.waitForTimeout(950)
+    await page.screenshot({ path: 'test-results/' + label + '-gliding.png' })
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('+1/3 stamina'))
+    await page.screenshot({ path: 'test-results/' + label + '-feather.png' })
+    await page.waitForFunction(() => document.querySelector('#use span')!.textContent === 'Return')
+    assert.ok(await page.locator('#strike').isEnabled())
+    assert.equal(await page.getAttribute('#hearts', 'aria-label'), '3 of 3 hearts')
+    await action()
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Walk off'))
     assert.deepEqual(errors, [])
     // Replay overlapping key presses on a controlled clock so a missed frame
     // cannot be hidden by a long real-time wait before checking the map.

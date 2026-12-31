@@ -28,6 +28,10 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
     move('Climb the ladder or vines'),
     ['Shift', 'B', 'Climb faster · Berry +1/3 stamina'],
   ],
+  Gliding: [
+    move('Walk off any edge · Steer'),
+    ['E', 'Open', 'Open / fold · Feather +1/3 stamina'],
+  ],
   Swimming: [move('Rings give +1/3 stamina each'), ['Shift', 'B', 'Swim faster · Uses more stamina']],
   Items: [
     ['E', 'Bow', 'Aim and fire at a target'],

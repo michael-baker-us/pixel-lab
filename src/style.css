@@ -410,7 +410,6 @@ kbd {
 #reset kbd,
 #map kbd,
 #labToggle kbd,
-#hub kbd,
 #drill kbd {
   background: var(--ink);
   color: var(--paper);
@@ -535,11 +534,6 @@ kbd {
 #destinations button[aria-current='location'] {
   background: #27785b;
   color: #fff1c9;
-}
-#hub kbd {
-  color: var(--ink);
-  background: var(--paper);
-  margin-right: 6px;
 }
 #guide {
   scrollbar-width: thin;
@@ -781,12 +775,8 @@ kbd {
   font-size: 33px;
   margin-bottom: 14px;
 }
-#hub {
-  margin-top: 12px;
-  width: 100%;
-  padding: 9px;
-  background: var(--ink);
-  color: var(--paper);
+#guide .chart {
+  width: min(100% - 6px, max(240px, (100dvh - 490px) * 0.71));
 }
 #destinations button {
   min-height: 42px;
@@ -863,11 +853,6 @@ kbd {
   #guide h1 {
     font-size: 27px;
     margin-bottom: 6px;
-  }
-  #hub {
-    margin-top: 6px;
-    padding: 5px;
-    font-size: 20px;
   }
   #menu:has(#guide:not([hidden])) {
     padding: 12px 16px;
@@ -1025,6 +1010,7 @@ kbd {
   }
 }
 
+#use:disabled,
 #strike:disabled,
 #roll:disabled {
   opacity: 0.45;
@@ -1032,7 +1018,7 @@ kbd {
 }
 @media (min-width: 600px) and (min-height: 511px) and (max-height: 820px) {
   #guide .chart {
-    width: min(100% - 6px, max(235px, calc(104dvh - 457px)));
+    width: min(100% - 6px, max(235px, calc(71dvh - 317px)));
   }
   #destinations button {
     min-height: 36px;

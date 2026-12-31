@@ -1,10 +1,10 @@
 # Willowbrook practice grounds
 
-Twelve connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
+Thirteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
 ![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
 
-[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
+[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
 
 ## Quick tests
 
@@ -26,13 +26,18 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | T | Items | Press E to shoot the middle target. Use Q to cycle between bow, bomb and boomerang. |
 | F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. The gold berry at the bend restores one-third of the stamina wheel once per climb, up to a full wheel. It returns when you reach the top or bottom, including after a fall. |
 | G | Swimming | Swim through all three gold rings. Each ring restores one-third of the stamina wheel once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
-| 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Return to center. |
+| P | Gliding | Walk or run off any edge of the cliff. Press E or tap Open during the fall. Steer with the movement keys or D-pad. |
+| 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Center. |
 
-The [stamina wheel](docs/stamina.gif) appears on vines and in the pond. Moving drains it, and holding Shift or B costs more per stroke or step. Hold still to conserve stamina. The wheel turns red at one quarter and refills on land. Ladders cost no stamina.
+**Gold feathers.** You can walk underneath a hovering feather without collecting it. Fly through a feather with the sail open to restore one-third of the stamina wheel, up to full. Each edge has a feather, with one more beyond the blue updraft. A check mark confirms the pickup. Each feather returns on landing, even after a hard fall. Folding and reopening the sail keeps spent feathers hidden.
+
+**Glider practice.** Leave the summit in any direction. Coast straight from the north, south or west edge to settle on the outer ring. Open later to aim for a bullseye. For the east course, open the sail about 0.4 seconds after leaving the edge to coast toward the center bullseye. Watch your shadow to aim. Press E again to fold or reopen the sail. Steer northeast and fold low for the near ring, or head southeast through the blue updraft and turn east for the far ring. Lift adds height while the sail continues to drain stamina. An empty wheel closes the sail. Hard landings cost half a heart. Press E after landing to return to the summit, take the stone stairs on the south face, or press R to reset the drill.
+
+The [stamina wheel](docs/stamina.gif) appears on vines, in the pond and in flight. When climbing or swimming, moving drains it, and holding Shift or B costs more per stroke or step. Hold still to conserve stamina. The wheel turns red at one quarter and refills on land. Ladders cost no stamina.
 
 If the wheel empties, you drop from the vines or return to the shore where you entered the pond. You flinch and lose half a heart on landing. All three rings reappear and the counter resets as soon as you reach shore, whether you swim out or get rescued. Wait for the wheel to refill before climbing vines or swimming again.
 
-To reach the new drills on foot, head south through the rock course. Follow the path to the end, then go left for the cliff or right for the pond. Climbing and swimming start automatically. The sword and roll are disabled until you reach solid ground.
+To reach the new drills on foot, head south through the rock course. Turn left for the cliff, right for the pond or continue south to the glider field. Climbing and swimming start automatically. The sword and roll are disabled until you reach solid ground.
 
 **R** or **Reset** restarts the current area. Shortcuts and resets refresh the selected drill, restore hearts, clear amber and keep your settings. Return to the center with 0 to reset the whole field. Walking between areas preserves the current run.
 
@@ -95,7 +100,7 @@ Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and 
 
 - `src/practice.ts` manages props, projectiles, interaction prompts and counters. `src/lab.ts` connects the tuning panel to the simulation.
 - `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after a player gesture.
-- `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
+- `src/glider.ts` handles lift, steering and descent. `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
 - `src/world.ts` defines stations, monster nests, grass beds and collision cells. Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south.
 - `src/art/ground.ts` draws the field and reads the same rock positions used for collisions. Seeded variation keeps the scenery stable across reloads.
 - `src/residents.ts` provides the traveler’s pose and animation timing. The guide in the interaction yard uses the same pose system.

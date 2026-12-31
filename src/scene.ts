@@ -5,13 +5,20 @@ import { protectionFrames, spawnPoints } from './adventure.ts'
 import { actionFrames, type Walker } from './movement.ts'
 import { C } from './art/palette.ts'
 import type { Pose } from './residents.ts'
-import { swimming, climbing, flinch, ranger, grass, effects, wisp } from './art/adventure.ts'
+import { featherShadow, goldFeather, wind } from './art/glider.ts'
+import { gliding, swimming, climbing, flinch, ranger, grass, effects, wisp } from './art/adventure.ts'
 import type { Adventure } from './adventure.ts'
 import type Phaser from 'phaser'
-import { ground, ripple } from './art/ground.ts'
+import { forestBottom, ground, ripple } from './art/ground.ts'
 import { setPalette } from './art/palette.ts'
 import { Art } from './art/pixel.ts'
 import {
+  cliffBase,
+  overCliff,
+  gliderCliff,
+  onSummit,
+  feathers,
+  updraft,
   rings,
   vineBerry,
   climbAt,
@@ -40,7 +47,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     return key
   }
   const land = texture('land', ground)
-  scene.add.image(0, 0, land).setDepth(-1000)
+  scene.add.image(-halfWidth, -halfHeight, land).setOrigin(0).setDepth(-1000)
   const atlas = document.createElement('canvas')
   atlas.width = halfWidth * 2
   atlas.height = mapHeight
@@ -57,6 +64,11 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     }
     if (!adventure.practice.pickups.collected.has(vineBerry))
       ctx.drawImage(goldBerry(0).canvas, halfWidth + vineBerry.x - 10, vineBerry.y - mapTop - 18)
+    const feather = goldFeather(0).canvas
+    for (const f of feathers) {
+      if (!adventure.practice.pickups.collected.has(f))
+        ctx.drawImage(feather, halfWidth + f.x - 12, f.y - mapTop - 12)
+    }
     const tuft = grass(false).canvas
     for (const patch of adventure.patches)
       ctx.drawImage(tuft, halfWidth + patch.x - 5, patch.y - mapTop - 10)
@@ -106,16 +118,28 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
   const berries = [0, 1].map((i) => texture('berry' + i, () => goldBerry(i)))
+  const featherFrames = [0, 1].map((i) => texture('feather' + i, () => goldFeather(i)))
+  const shade = texture('plume-shadow', featherShadow)
   const check = texture('pickup-check', pickupCheck)
-  const markers = [...rings, vineBerry].map((point) => {
-    const berry = point === vineBerry
-    const image = scene.add.image(point.x, point.y - (berry ? 8 : 2), berry ? berries[0] : floats[0][0])
-    return {
-      point,
-      image: image.setDepth(point.y - 10),
-      tick: scene.add.image(point.x, point.y, check).setDepth(490).setVisible(false),
-    }
-  })
+  function marker(
+    point: Point & { shadowY?: number },
+    frames: string[],
+    offset: number,
+    checkOffset: Point,
+    spent?: string[],
+  ) {
+    const image = scene.add.image(point.x, point.y - offset, frames[0]).setDepth(point.y - 10)
+    const tick = scene.add.image(point.x + checkOffset.x, point.y, check).setDepth(1000).setVisible(false)
+    const shadow = point.shadowY !== undefined
+      ? scene.add.image(point.x, point.shadowY, shade).setDepth(-700)
+      : undefined
+    return { point, frames, image, tick, checkOffset, spent, shadow }
+  }
+  const markers = [
+    ...rings.map((p) => marker(p, floats[0], 2, { x: 0, y: -24 }, floats[1])),
+    marker(vineBerry, berries, 8, { x: 0, y: -32 }),
+    ...feathers.map((p) => marker(p, featherFrames, 0, { x: 30, y: -38 })),
+  ]
   // Grass in the same row shares depth. Repaint a row only when a blade
   // is cut, regrows, or changes palette.
   const rows = new Map<number, Adventure['patches']>()
@@ -156,7 +180,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const sparks = scene.add.image(0, 0, texture('effects', () => fx)).setOrigin(0).setDepth(500)
   const fxTexture = sparks.texture as Phaser.Textures.CanvasTexture
 
-  const art = new Art(96, 96, 48, 60)
+  const air = new Art(64, 72, 32 - updraft.x, 44 - updraft.y)
+  const gust = scene.add.image(updraft.x, updraft.y - 8, texture('wind', () => air)).setDepth(-800)
+  let windFrame = -1
+  const art = new Art(96, 176, 48, 140)
   const sprite = scene.add.image(
     0,
     -12,
@@ -175,6 +202,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       tex.context.drawImage(source, 0, 0)
       tex.context.restore()
     }
+    windFrame = -1
     lastPose = ''
     blades = [grass(false), grass(true)]
     for (const row of grassRows) row.cut.length = 0
@@ -227,24 +255,40 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     const catchUp = Math.min(1, Math.max(0, (impactFrame - 10) / 18))
     const lag = 1 - catchUp * catchUp * (3 - 2 * catchUp)
     // Frame the cliff from base to summit. On small screens keep the climber in view.
-    const cliff = Math.max(0, Math.min(1, -pos.x / 80, (pos.y - 200) / 40))
+    const flight = player.flight
+    const altitude = Math.round(flight?.height ?? 0)
+    const cliff = Math.max(0, Math.min(1, -pos.x / 80, (pos.y - 200) / 40, (392 - pos.y) / 24))
     const frameX = clamp(pos.x + 144, Math.max(0, w / 2 - 66)) * cliff
     const frameY = clamp(pos.y - 296, Math.max(0, h / 2 - 58)) * cliff
     const cx = clamp(Math.round(pos.x - drift.x * lag - frameX), halfWidth - w / 2)
     // Leave room for the touch controls below the slalom on tall screens.
     const offset = h > w ? Math.round(h * 0.05) : -9
-    const cy = clamp(Math.round(pos.y - drift.y * lag - frameY) + offset, halfHeight - h / 2)
+    // Look down over the drop before stepping off. Preserve that framing in free fall.
+    const stairHeight = terrain(pos) === 'stairs' && pos.y > gliderCliff.south
+      ? cliffBase.south - 8 - pos.y
+      : 0
+    const lookDown = (flight ? altitude : onSummit(pos) ? gliderCliff.height : stairHeight) / 2
+    const focusY = Math.round(pos.y - drift.y * lag - frameY - altitude + lookDown) + offset
+    const cy = Math.min(forestBottom - h / 2, Math.max(-halfHeight + h / 2, focusY))
     if (!lag) drift.x = drift.y = 0
     camera.setScroll(cx - w / 2, cy - h / 2)
+    gust.visible = Math.abs(updraft.x - cx) < w / 2 + 32 && Math.abs(updraft.y - cy) < h / 2 + 44
+    const phase = Math.floor(t * 15)
+    if (gust.visible && phase !== windFrame) {
+      air.ctx.clearRect(updraft.x - 32, updraft.y - 44, 64, 72)
+      wind(air, phase / 15)
+      windFrame = phase
+    }
     const swing = adventure.swing
     const surface = outdoorActivity(pos) ?? terrain(pos)
     const falling = action?.kind === 'fall'
     const rescue = action?.kind === 'rescue'
     const onVines = climbAt(pos) === 'vine'
-    const recovering = !falling && !onVines && surface === 'grass' && player.stamina < 1
-    const meter = surface === 'swim' || onVines || falling || recovering ? Math.ceil(player.stamina * 100) : -1
+    const recovering = !flight && !falling && !onVines && surface === 'grass' && player.stamina < 1
+    const meter = flight || surface === 'swim' || onVines || falling || recovering ? Math.ceil(player.stamina * 100) : -1
     const pulse = meter >= 0 && meter <= 25 && Math.floor(t * 6) % 2 === 1
     const key = [
+      flight?.frame,
       meter,
       recovering,
       pulse,
@@ -264,7 +308,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       lab.tuning.reach,
     ].join('-')
     if (key !== lastPose) {
-      art.ctx.clearRect(-48, -60, 96, 96)
+      art.ctx.clearRect(-48, -140, 96, 176)
       art.ctx.save()
       if (action && !recoil && !falling && !rescue) {
         art.oval(0, 0, 7, 2, C.d)
@@ -279,7 +323,13 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
           art.ctx.translate(0, 11)
         }
       }
-      if (falling) {
+      if (flight) {
+        const size = 8 - Math.floor(altitude / 14)
+        if (!overCliff(pos.x, pos.y)) art.oval(0, 0, size, 2, C.d)
+        art.ctx.translate(0, -altitude)
+        if (flight.open) gliding(art, traveler, Math.round(player.aim.y * 2), flight.frame, flight.spread)
+        else flinch(art, traveler.facing, flight.frame, true)
+      } else if (falling) {
         art.oval(0, Math.round(action.to.y - pos.y), 6, 2, C.d)
         flinch(art, 'south', action.frame, true)
       } else if (recoil) flinch(art, traveler.facing, action.frame)
@@ -307,14 +357,14 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       art.ctx.restore()
       if (meter >= 0) {
         art.ctx.save()
-        art.ctx.translate(15, -17)
+        art.ctx.translate(flight ? 18 : 15, (flight ? -10 : -17) - altitude)
         staminaWheel(art, meter, recovering, pulse)
         art.ctx.restore()
       }
       lastPose = key
     }
     // Phaser queues a display-list sort for every depth write, even unchanged ones.
-    sprite.setPosition(x, y - 12)
+    sprite.setPosition(x, y - 52)
     if (sprite.depth !== y + 0.5) sprite.setDepth(y + 0.5)
     sprite.setVisible(recoil || !adventure.invulnerable || Math.floor(impactFrame) % 6 < 4)
     for (const { patches, cut, art, left } of grassRows) {
@@ -391,19 +441,26 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       extras(fx, adventure, player, t)
     }
     const frame = Math.floor(t * 2)
-    markers.forEach(({ point, image, tick }, i) => {
+    markers.forEach(({ point, image, tick, frames, checkOffset, spent, shadow }, i) => {
       const remaining = lab.pickups.collected.get(point)
-      const berry = point === vineBerry
-      image.setVisible(remaining === undefined || (!berry && remaining > 0))
+      const active = remaining === undefined ? frames : remaining && spent
+      image.setVisible(!!active)
       tick.setVisible(!!remaining)
-      if (image.visible) {
-        const frames = berry ? berries : floats[Number(remaining !== undefined)]
-        const key = frames[(frame + i) % 2]
+      if (shadow) {
+        shadow.setVisible(!!active)
+        // Keep the shadow planted and the feather above walkers, clear of the glider HUD.
+        const depth = flight ? point.y - 10 : 900
+        if (image.depth !== depth) image.setDepth(depth)
+        const phase = t * Math.PI + i * 2
+        image.setPosition(point.x + Math.round(2 * Math.cos(phase)), point.y + Math.round(3 * Math.sin(phase)))
+      }
+      if (active) {
+        const key = active[(frame + i) % 2]
         if (image.texture.key !== key) image.setTexture(key)
       }
       if (remaining) {
         const progress = 1 - remaining / checkDuration
-        tick.setY(point.y - (berry ? 32 : 24) - Math.round(8 * progress))
+        tick.setY(point.y + checkOffset.y - Math.round(8 * progress))
       }
     })
     if (frame !== lastFrame) {

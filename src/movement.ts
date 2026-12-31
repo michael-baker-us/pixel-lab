@@ -1,4 +1,6 @@
-import { StaminaPickups } from './stamina.ts'
+import { Flight, landingResult } from './glider.ts'
+import { direction } from './residents.ts'
+import { refillStamina, StaminaPickups } from './stamina.ts'
 import type Phaser from 'phaser'
 import { Direction, GridEngineHeadless, PhaserTilemap } from 'grid-engine'
 import {
@@ -11,6 +13,10 @@ import {
   outdoorActivity,
   terrain,
   ledge,
+  gliderCliff,
+  gliderField,
+  summit,
+  onSummit,
   spawn,
   stations,
   tile,
@@ -80,7 +86,7 @@ function approach(n: number, goal: number, by: number) {
 
 // Both engines read the same collision cells. Our coordinates mark the center of the boots.
 function collisionMap(scene: Phaser.Scene) {
-  const data = Array.from({ length: (2 * halfHeight) / tile }, (_, y) =>
+  const data = Array.from({ length: (halfHeight + gliderField.bottom) / tile + 2 }, (_, y) =>
     Array.from({ length: (2 * halfWidth) / tile }, (_, x) => {
       const p = toWorld({ x, y })
       return openGround(p.x, p.y) ? 0 : 1
@@ -106,7 +112,10 @@ export class Walker {
   speed = 1
   stamina = 1
   winded = false
+  flight?: Flight
+  landing = ''
   readonly pickups: StaminaPickups
+  private landingTime = 0
   private shore: Point = stations[12]
   action?: { kind: keyof typeof actionFrames; frame: number; from: Point; to: Point; travelFrames?: number }
   private queuedAction?: 'jump' | 'roll'
@@ -168,6 +177,8 @@ export class Walker {
     this.cooldown = this.slide = 0
     this.stamina = 1
     this.winded = false
+    this.flight = undefined
+    this.landing = ''
     this.shore = stations[12]
     this.pickups.collected.clear()
     this.action = undefined
@@ -177,7 +188,7 @@ export class Walker {
     this.sync()
   }
   switchMode(mode: Mode, actors: Occupant[]) {
-    if (mode === this.mode || this.action) return
+    if (mode === this.mode || this.action || this.flight) return
     if (mode === 'grid') {
       const origin = toTile(this.position)
       const options: Point[] = []
@@ -238,7 +249,7 @@ export class Walker {
   }
 
   maneuver(kind: 'jump' | 'roll', actors: Occupant[]) {
-    if (this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
+    if (this.flight || onSummit(this.position) || this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
     if (this.destination) {
       this.queuedAction = kind
       return true
@@ -257,6 +268,71 @@ export class Walker {
     return true
   }
 
+  get gliderLabel() {
+    if (!this.flight) return onSummit(this.position) ? 'Open' : 'Return'
+    return this.flight.open ? 'Fold' : 'Open'
+  }
+
+  glide() {
+    if (this.flight) {
+      if (!this.winded) this.flight.open = !this.flight.open
+    } else if (!onSummit(this.position)) {
+      this.reset(summit, 'east')
+    }
+  }
+
+  // The projected foot position moves down to the valley floor. The traveler
+  // stays at the same screen height until gravity starts pulling them down.
+  private stepOffCliff() {
+    if (!onSummit(this.position)) return false
+    const { x, y } = this.position
+    const { north, east, south, west, stairs, height } = gliderCliff
+    let edge: Facing
+    if (this.aim.x > 0 && x >= east) edge = 'east'
+    else if (this.aim.x < 0 && x <= west) edge = 'west'
+    else if (this.aim.y < 0 && y <= north) edge = 'north'
+    else if (this.aim.y > 0 && y >= south && Math.abs(x - stairs) > 4) edge = 'south'
+    else return false
+
+    this.queuedAction = undefined
+    this.position = { x, y: y + height }
+    const remaining = this.ticks
+    this.sync()
+    this.ticks = remaining
+    this.flight = new Flight(edge, this.aim)
+    this.landing = ''
+    return true
+  }
+
+  private flightTick() {
+    const flight = this.flight!
+    const p = { ...this.position }
+    flight.step(p, this.held.values())
+    if (flight.open) {
+      // A feather can save the last tick, just like a ring or berry.
+      if (this.pickups.collect(p, flight.height)) this.stamina = refillStamina(this.stamina)
+      else this.stamina -= 1 / 390
+      if (this.stamina < 1e-8) {
+        this.stamina = 0
+        this.winded = true
+        flight.open = false
+      }
+    }
+    this.aim = { x: p.x - this.position.x, y: p.y - this.position.y }
+    if (this.aim.x || this.aim.y) this.facing = direction(this.aim.x, this.aim.y)
+    this.position = p
+    if (flight.height > 1e-8) return
+    this.pickups.collected.clear()
+    const crash = flight.hardLanding || this.winded
+    this.landingTime = 1.5
+    this.landing = crash ? 'Hard landing!' : landingResult(p)
+    if (this.mode === 'grid') this.position = toWorld(toTile(p))
+    this.flight = undefined
+    this.aim = directions[this.facing]
+    this.sync()
+    return crash ? 'crash' : 'land'
+  }
+
   private spendStamina(from: Point, distance: number) {
     const swimming = outdoorActivity(this.position) === 'swim'
     if (!swimming && climbAt(this.position) !== 'vine') {
@@ -267,7 +343,7 @@ export class Walker {
     if (swimming && outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
     // A pickup on the last step or stroke takes priority over exhaustion.
     if (this.pickups.collect(this.position)) {
-      this.stamina = Math.min(1, this.stamina + 1 / 3)
+      this.stamina = refillStamina(this.stamina)
       return
     }
 
@@ -311,8 +387,11 @@ export class Walker {
   }
   advance(seconds: number, run: boolean, actors: Occupant[]) {
     this.actors = actors
+    // Keep the result legible if the last steering key is still held on touchdown.
+    if (this.landing && (this.landingTime -= seconds) <= 0) this.landing = ''
     const surface = outdoorActivity(this.position) ?? terrain(this.position)
     if (
+      !this.flight &&
       this.stamina < 1 &&
       surface !== 'swim' &&
       climbAt(this.position) !== 'vine' &&
@@ -334,12 +413,17 @@ export class Walker {
       ice: 1.2,
       stairs: 0.7,
     }[surface]
-    this.ticks += seconds * 60 * (this.action ? 1 : factor * this.speed)
+    this.ticks += seconds * 60 * (this.action || this.flight ? 1 : factor * this.speed)
     // Browser frame timestamps round to fractions of a millisecond. Borrow at
     // most 0.25 ms to avoid alternating zero and double steps at 60 Hz.
     // Keep the negative remainder so the simulation never gains time.
     while (this.ticks >= 1 - 0.00025 * 60) {
       this.ticks--
+      if (this.flight) {
+        const finished = this.flightTick()
+        if (finished) return finished
+        continue
+      }
       if (this.queuedAction && !this.destination) {
         const request = this.queuedAction
         this.queuedAction = undefined
@@ -354,6 +438,7 @@ export class Walker {
       const old = this.position
       if (this.mode === 'grid') this.gridTick(run)
       else this.pixelTick(run)
+      if (this.flight) continue
       const moved = Math.hypot(old.x - this.position.x, old.y - this.position.y)
       this.moving = moved > 1e-8
       if (this.moving) {
@@ -381,6 +466,7 @@ export class Walker {
       if (!face) return
       this.facing = face
       this.aim = directions[face]
+      if (this.stepOffCliff()) return
       this.running = run
       this.grid.setSpeed(hero, gridSpeed(run ? runTime : walkTime))
       this.grid.move(hero, heading[face])
@@ -451,6 +537,7 @@ export class Walker {
         dy = directions[dir].y || dy
       }
     this.aim = { x: dx, y: dy }
+    if (this.stepOffCliff()) return
     if (this.position.x < -40 && this.position.y >= 255 && this.position.y <= 337) {
       if (this.climbTick(held.length ? held.reverse() : [face], run ? 2 : 1)) return
     }

@@ -1,6 +1,10 @@
-import { staminaPickupAt, type Point } from './world.ts'
+import { feathers, staminaPickupAt, type Point } from './world.ts'
 
 export const checkDuration = 0.6
+
+export function refillStamina(current: number) {
+  return Math.min(1, current + 1 / 3)
+}
 
 export class StaminaPickups {
   // A zero timer hides the pickup until the player reaches solid ground.
@@ -11,8 +15,11 @@ export class StaminaPickups {
     this.pickup = pickup
   }
 
-  collect(position: Point) {
-    const item = staminaPickupAt(position)
+  collect(position: Point, glideHeight?: number) {
+    // Match the feather to the traveler's chest at the current flight height.
+    const item = glideHeight === undefined
+      ? staminaPickupAt(position)
+      : feathers.find((f) => Math.hypot(position.x - f.x, position.y - glideHeight - 12 - f.y) <= 14)
     if (!item || this.collected.has(item)) return false
     this.collected.set(item, checkDuration)
     this.pickup()

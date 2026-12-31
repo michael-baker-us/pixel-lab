@@ -10,6 +10,8 @@ import { icons, hearts } from './art/icons.ts'
 import { createScene } from './scene.ts'
 import {
   outdoorActivity,
+  feathers,
+  onSummit,
   halfWidth,
   mapTop,
   mapHeight,
@@ -50,7 +52,7 @@ function start(game: Phaser.Scene) {
     gems = -1
   function attack(key: string) {
     enableEffects()
-    if (!player.action && !field.held && !outdoorActivity(player.position)) adventure.press(key)
+    if (!player.action && !player.flight && !onSummit(player.position) && !field.held && !outdoorActivity(player.position)) adventure.press(key)
   }
   strike.onpointerdown = (e) => {
     e.preventDefault()
@@ -121,6 +123,7 @@ function start(game: Phaser.Scene) {
     marker.style.top = ((station.y - mapTop + (i === 3 ? 48 : 0)) / mapHeight) * 100 + '%'
     chart.append(marker)
   }
+  get('destinations').append(get('hub'))
   const lab = setupLab(adventure, () => restart(1))
   const use = get('use'),
     cycle = get('cycle'),
@@ -130,7 +133,12 @@ function start(game: Phaser.Scene) {
   function interact() {
     if (player.action || adventure.swing) return
     enableEffects()
-    if (stationAt(player.position) === 9 && !field.held) {
+    const area = stationAt(player.position)
+    if (area === 13 && !field.held) {
+      adventure.clear()
+      player.glide()
+      if (player.flight?.open) sound('sail')
+    } else if (area === 9 && !field.held) {
       if (!player.maneuver('jump', field.solid)) field.say('Face the ledge and stand closer', 1)
     } else adventure.use(player.position, player.facing, player.aim)
   }
@@ -280,7 +288,7 @@ function start(game: Phaser.Scene) {
     } else {
       const facing = direction(dx, dy)
       pad.dataset.facing = facing
-      if (player.mode === 'free' && Math.min(Math.abs(dx), Math.abs(dy)) > distance * 0.38) {
+      if ((player.flight || player.mode === 'free') && Math.min(Math.abs(dx), Math.abs(dy)) > distance * 0.38) {
         player.press(
           'cross',
           Math.abs(dx) > Math.abs(dy) ? (dy > 0 ? 'south' : 'north') : dx > 0 ? 'east' : 'west',
@@ -331,14 +339,17 @@ function start(game: Phaser.Scene) {
       time += dt
       player.speed = field.tuning.speed
       const finished = player.advance(dt, always.checked || runButtons.size > 0, field.solid)
-      const busy = !!outdoorActivity(player.position) || player.action?.kind === 'fall'
+      const busy = !!player.flight || onSummit(player.position) || !!outdoorActivity(player.position) || player.action?.kind === 'fall'
       strike.toggleAttribute('disabled', busy)
       get('roll').toggleAttribute('disabled', busy)
       field.dodging = player.action?.kind === 'roll' || player.action?.kind === 'jump'
       if (adventure.health > 0) {
         const push = adventure.advance(dt, player.position, player.facing, player.aim)
         if (push) player.knockback(push, field.solid)
-        else if ((finished === 'fall' || finished === 'rescue') && adventure.hurt(player.position, 0.5)) {
+        else if (
+          (finished === 'crash' || finished === 'fall' || finished === 'rescue') &&
+          adventure.hurt(player.position, 0.5)
+        ) {
           // Play the hit animation without pushing the traveler off the landing.
           player.knockback({ x: 0, y: 0 }, field.solid)
         }
@@ -364,19 +375,29 @@ function start(game: Phaser.Scene) {
     if (drill.hidden === active) drill.hidden = !active
     if (active) {
       let status = field.status(player.position)
-      if (player.action?.kind === 'rescue') status = 'Out of stamina! · Back to shore'
+      const gliding = zone === 13 && !field.held
+      if (gliding) {
+        const flight = player.flight
+        if (flight) {
+          const state = player.winded ? 'Exhausted' : !flight.open ? 'Falling' : flight.rising ? 'Lift' : 'Gliding'
+          status = state + ' · ' + Math.ceil(flight.height / 4) + ' m'
+          if (feathers.some((f) => field.pickups.collected.get(f))) status += ' · +1/3 stamina'
+        } else if (player.landing) status = player.landing
+        else status = onSummit(player.position) ? 'Walk off any edge' : 'Return to the cliff'
+      } else if (player.action?.kind === 'rescue') status = 'Out of stamina! · Back to shore'
       else if (player.winded && zone === 12) status = 'Recovering · Wait to swim'
       else if (player.action?.kind === 'fall') status = 'Out of stamina!'
       else if (player.winded && zone === 11 && !outdoorActivity(player.position))
         status = 'Recovering · Wait to grip vines'
       if (readout.hidden === Boolean(status)) readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
-      const canUse = field.held || [6, 7, 9, 10].includes(zone)
+      const canUse = gliding || field.held || [6, 7, 9, 10].includes(zone)
+      use.toggleAttribute('disabled', gliding && (player.flight ? player.winded : onSummit(player.position)))
       const canCycle = zone === 10 && !field.held
       if (use.hidden === canUse) use.hidden = !canUse
       if (cycle.hidden === canCycle) cycle.hidden = !canCycle
       if (canUse) {
-        const text = field.label(player.position, player.facing)
+        const text = gliding ? player.gliderLabel : field.label(player.position, player.facing)
         if (useLabel.textContent !== text) useLabel.textContent = text
       }
     }

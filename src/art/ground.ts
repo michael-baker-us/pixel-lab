@@ -1,10 +1,11 @@
+import { airfield } from './glider.ts'
 import { outdoors } from './outdoors.ts'
 import { annex } from './grounds.ts'
 import { Art, random } from './pixel.ts'
 import { C } from './palette.ts'
 import { flower, foliage, stone } from './grove.ts'
 import { fence } from './village.ts'
-import { halfWidth as W, halfHeight as H, obstacles } from '../world.ts'
+import { halfWidth as W, halfHeight as H, gliderField, obstacles } from '../world.ts'
 
 // Low stone edging. All floor marks, including arrows, are painted at native resolution.
 function edging(p: Art, x: number, y: number, length: number) {
@@ -94,15 +95,19 @@ function compass(p: Art) {
   }
 }
 
+// Room for the camera below the landing field on tall touch screens.
+export const forestBottom = gliderField.bottom + 272
 export function ground() {
-  const p = new Art(W * 2, H * 2, W, H)
+  const p = new Art(W * 2, H + forestBottom, W, H)
   const rand = random(41)
-  p.rect(-W, -H, W * 2, H * 2, C.l)
+  p.rect(-W, -H, W * 2, H + forestBottom, C.l)
   const trees = [0, 1, 2].map((i) => foliage(i, false, i === 2).canvas)
-  for (let y = -H; y < H + 48; y += 24)
+  // Use a separate seed for the extension to preserve existing scenery.
+  const extra = random(87)
+  for (let y = -H; y < forestBottom + 48; y += 24)
     for (let x = -W; x < W + 28; x += 26) {
       if (y < -55 || y > 225 || Math.abs(x) >= 156) {
-        p.ctx.drawImage(trees[Math.floor(rand() * 3)], x - 18, y - 37)
+        p.ctx.drawImage(trees[Math.floor((y < H + 48 ? rand() : extra()) * 3)], x - 18, y - 37)
       }
     }
   p.rect(-143, -58, 286, 264, C.v)
@@ -230,6 +235,7 @@ export function ground() {
   p.stamp(-4, -35, ['...h...', '..hhh..', '.hhhhh.', 'hhhhhhh', '..hhh..', '..hhh..'], C)
   edging(p, -144, 204, 288)
   outdoors(p)
+  airfield(p)
   for (const { x, y } of obstacles) {
     p.oval(x, y + 2, 8, 4, C.g)
     p.ctx.drawImage(stone(0).canvas, x - 8, y - 12)

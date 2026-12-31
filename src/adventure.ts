@@ -14,7 +14,7 @@ import {
 import { Practice } from './practice.ts'
 import { slashDuration, spinDuration, swordPose, type Swing } from './sword.ts'
 
-export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup' | 'guard' | 'charge' | 'spin'
+export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup' | 'guard' | 'charge' | 'spin' | 'sail'
 export const protectionFrames = 80
 
 // Keep the full shove on the dominant axis, including glancing and diagonal hits.

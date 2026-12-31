@@ -16,7 +16,7 @@ test('effects handle missing or suspended audio and produce short, bounded sound
     expect(resume).toHaveBeenCalledOnce()
     state.mockReturnValue('running')
     enableEffects()
-    const cues: Cue[] = ['pickup', 'swing', 'guard', 'hurt', 'spin', 'hit', 'chop', 'charge']
+    const cues: Cue[] = ['pickup', 'swing', 'guard', 'hurt', 'spin', 'hit', 'chop', 'charge', 'sail']
     const sources = vi.spyOn(ctx, 'createBufferSource')
     cues.forEach(sound)
     expect(sources).toHaveBeenCalledTimes(cues.length)
