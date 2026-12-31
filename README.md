@@ -1,10 +1,10 @@
 # Willowbrook practice grounds
 
-Fourteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
+Fifteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
 ![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
 
-[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [Last Stand](docs/laststand.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
+[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [Last Stand](docs/laststand.png) · [Riding](docs/riding.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
 
 ## Quick tests
 
@@ -28,7 +28,10 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | G | Swimming | Swim through all three gold rings. Each ring restores one-third of the stamina wheel once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
 | P | Gliding | Walk or run off any edge of the cliff. Press E or tap Open during the fall. Steer with the movement keys or D-pad. |
 | N | Last Stand | Press E or tap Fight to challenge the Ember Wisp. Win in the field or face a final duel when your hearts run out. |
+| K | Riding | Press E or tap Mount beside the horse. Follow the track and collect five gold horseshoes in any order. Tap Shift or B to gallop. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Center. |
+
+**[Riding](docs/riding.png).** Walk north from the west side of Interactions to reach the paddock. Each tap of Shift or B spends one of three gold spurs. Tap again when the strip flashes green to extend the gallop. Trot or stop to recover one spur every 0.7 seconds. In Free walk, release the directions during a gallop to follow the oval. Steer with the movement keys or D-pad to take over. Press C or tap Brake to end a burst early. Press E or tap Dismount to leave the horse where you stop. Walk back to it to remount. The south gate is for walkers. Press R to reset the horse and all five pickups.
 
 **[Ember Wisp fight](docs/ember.png).** Start with three hearts in the court north of Terrain. Sidestep the rush lane, keep moving during the hunt and get out of the flare circle. Press C to roll. Attack when stars appear over the wisp. A slash deals 1 HP and a charged spin deals 2. The wisp has 10 HP and speeds up at half health. Defeat it here to win outright.
 
@@ -78,10 +81,10 @@ Choose one to eight enemies, then select **Spawn & enter arena**. Mixed groups u
 | Space, J, X or the touch sword button | Tap to slash. Hold for a golden flash, then release to spin. |
 | V or Settings → Movement | Cycle through Free walk, Grid walk and Four-way. |
 | Settings → Palette | Choose Pocket color or Four tones |
-| B or Shift | Hold while moving to run at double speed |
-| Drag on the scene | Steer from the initial touch point. Pull farther to run. |
-| C or Roll | Dodge in the current direction |
-| E or the action button | Push, lift, throw, interact, jump or use an item |
+| B or Shift | Hold to run on foot. Tap to gallop on horseback |
+| Drag on the scene | Steer from the initial touch point. Pull farther to run or spend a spur. |
+| C or Roll / Brake | Dodge on foot or end a gallop early |
+| E or the action button | Push, lift, throw, interact, jump, mount, dismount or use an item |
 | Q or Next item | Switch equipment at the item range |
 | H or ? | Toggle instructions for the current area |
 | M or Areas | Check your position or jump to a drill |

@@ -1,4 +1,5 @@
 import { Flight, landingResult } from './glider.ts'
+import { Gallop, followTrack } from './riding.ts'
 import { direction } from './residents.ts'
 import { refillStamina, StaminaPickups } from './stamina.ts'
 import type Phaser from 'phaser'
@@ -17,6 +18,9 @@ import {
   gliderField,
   summit,
   onSummit,
+  saddle,
+  ridingGate,
+  horseshoes,
   spawn,
   stations,
   tile,
@@ -112,6 +116,10 @@ export class Walker {
   speed = 1
   stamina = 1
   winded = false
+  horse = { ...saddle, facing: 'east' as Facing }
+  mounted = false
+  gallop = new Gallop()
+  readonly shoes = new Set<Point>()
   flight?: Flight
   landing = ''
   readonly pickups: StaminaPickups
@@ -160,6 +168,7 @@ export class Walker {
     this.held.delete(key)
   }
   clear() {
+    this.gallop.brake()
     this.queuedAction = undefined
     this.held.clear()
     this.pending = undefined
@@ -177,6 +186,10 @@ export class Walker {
     this.cooldown = this.slide = 0
     this.stamina = 1
     this.winded = false
+    this.mounted = false
+    this.gallop = new Gallop()
+    this.horse = { ...saddle, facing: 'east' }
+    this.shoes.clear()
     this.flight = undefined
     this.landing = ''
     this.shore = stations[12]
@@ -187,9 +200,38 @@ export class Walker {
     this.aim = directions[facing]
     this.sync()
   }
+  get nearHorse() {
+    return Math.hypot(this.position.x - this.horse.x, this.position.y - this.horse.y) <= 36
+  }
+
+  ride() {
+    if (this.mounted) {
+      // Park on a whole tile so changing movement modes never strands the rider.
+      const cell = toWorld(toTile(this.position))
+      this.horse = { ...cell, facing: this.facing }
+      const left = canStand(cell.x - tile, cell.y) && canStand(cell.x - 2 * tile, cell.y)
+      this.position = { x: cell.x + (left ? -2 : 2) * tile, y: cell.y }
+    } else {
+      if (!this.nearHorse) return
+      this.position = { x: this.horse.x, y: this.horse.y }
+      this.facing = this.horse.facing
+    }
+    this.gallop.brake()
+    this.mounted = !this.mounted
+    this.aim = directions[this.facing]
+    this.queuedAction = undefined
+    this.sync()
+  }
+
+  private obstacles(actors: Occupant[]) {
+    if (this.mounted) return ridingGate
+    return this.position.y < -224 ? [...actors, this.horse] : actors
+  }
+
   switchMode(mode: Mode, actors: Occupant[]) {
     if (mode === this.mode || this.action || this.flight) return
     if (mode === 'grid') {
+      actors = this.obstacles(actors)
       const origin = toTile(this.position)
       const options: Point[] = []
       for (let i = -1; i <= 1; i++)
@@ -249,7 +291,7 @@ export class Walker {
   }
 
   maneuver(kind: 'jump' | 'roll', actors: Occupant[]) {
-    if (this.flight || onSummit(this.position) || this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
+    if (this.mounted || this.flight || onSummit(this.position) || this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
     if (this.destination) {
       this.queuedAction = kind
       return true
@@ -260,7 +302,7 @@ export class Walker {
     const length = Math.hypot(vector.x, vector.y)
     const dx = vector.x / length,
       dy = vector.y / length
-    const to = this.trace({ x: from.x + dx * 32, y: from.y + dy * 32 }, actors, kind)
+    const to = this.trace({ x: from.x + dx * 32, y: from.y + dy * 32 }, this.obstacles(actors), kind)
     if (jump && Math.hypot(to.x - from.x, to.y - from.y) < 32) return false
     this.action = { kind, frame: 0, from, to }
     this.slide = 0
@@ -385,24 +427,28 @@ export class Walker {
       return a.kind
     }
   }
+  private recoverStamina(seconds: number) {
+    this.stamina += seconds / 1.25
+    if (this.stamina >= 1 - 1e-8) {
+      this.stamina = 1
+      this.winded = false
+    }
+  }
+
   advance(seconds: number, run: boolean, actors: Occupant[]) {
-    this.actors = actors
+    this.actors = this.obstacles(actors)
+    if (!this.mounted) this.gallop.recover(seconds)
     // Keep the result legible if the last steering key is still held on touchdown.
     if (this.landing && (this.landingTime -= seconds) <= 0) this.landing = ''
     const surface = outdoorActivity(this.position) ?? terrain(this.position)
     if (
+      !this.mounted &&
       !this.flight &&
       this.stamina < 1 &&
       surface !== 'swim' &&
       climbAt(this.position) !== 'vine' &&
       this.action?.kind !== 'fall'
-    ) {
-      this.stamina += seconds / 1.25
-      if (this.stamina >= 1 - 1e-8) {
-        this.stamina = 1
-        this.winded = false
-      }
-    }
+    ) this.recoverStamina(seconds)
     const factor = {
       climb: 0.8,
       swim: 0.72,
@@ -413,7 +459,8 @@ export class Walker {
       ice: 1.2,
       stairs: 0.7,
     }[surface]
-    this.ticks += seconds * 60 * (this.action || this.flight ? 1 : factor * this.speed)
+    const tickRate = 60 * (this.action || this.flight ? 1 : factor * this.speed * (this.mounted ? 1.65 : 1))
+    this.ticks += seconds * tickRate
     // Browser frame timestamps round to fractions of a millisecond. Borrow at
     // most 0.25 ms to avoid alternating zero and double steps at 60 Hz.
     // Keep the negative remainder so the simulation never gains time.
@@ -436,21 +483,31 @@ export class Walker {
       }
       if (this.cooldown > 0) this.cooldown--
       const old = this.position
-      if (this.mode === 'grid') this.gridTick(run)
-      else this.pixelTick(run)
+      const fast = this.mounted ? this.gallop.active : run
+      if (this.mode === 'grid') this.gridTick(fast)
+      else this.pixelTick(fast)
       if (this.flight) continue
       const moved = Math.hypot(old.x - this.position.x, old.y - this.position.y)
       this.moving = moved > 1e-8
+      if (this.mounted) this.gallop.tick(this.moving, 1 / tickRate)
       if (this.moving) {
-        this.spendStamina(old, moved)
+        if (this.mounted) {
+          for (const shoe of horseshoes)
+            if (Math.hypot(this.position.x - shoe.x, this.position.y - shoe.y) <= 14) this.shoes.add(shoe)
+        } else this.spendStamina(old, moved)
         if (this.action) break
-        this.stride = this.distance / 4
-        this.distance = (this.distance + moved) % (tile * 2)
+        const cycle = this.mounted ? 3 * tile : 2 * tile
+        this.stride = this.distance * 8 / cycle
+        this.distance = (this.distance + moved) % cycle
       } else this.running = false
     }
   }
 
   private gridTick(run: boolean) {
+    if (this.mounted && this.destination && run !== this.running) {
+      this.running = run
+      this.grid.setSpeed(hero, gridSpeed(run ? runTime : walkTime))
+    }
     if (!this.grid.isMoving(hero)) {
       const held = Array.from(this.held.values())
       let face = held.at(-1) ?? this.pending
@@ -463,6 +520,7 @@ export class Walker {
         face = this.facing
       }
       this.pending = undefined
+      if (!face && this.mounted && run) face = this.facing
       if (!face) return
       this.facing = face
       this.aim = directions[face]
@@ -524,6 +582,8 @@ export class Walker {
       face = this.facing
     }
     this.pending = undefined
+    const coasting = !face && this.mounted && run
+    if (coasting) face = this.facing
     if (!face) {
       this.boots.stop()
       return
@@ -536,12 +596,18 @@ export class Walker {
         dx = directions[dir].x || dx
         dy = directions[dir].y || dy
       }
+    if (coasting && this.mode === 'free') {
+      const tangent = followTrack(this.position, this.aim)
+      dx = tangent.x
+      dy = tangent.y
+      this.facing = direction(dx, dy)
+    }
     this.aim = { x: dx, y: dy }
     if (this.stepOffCliff()) return
     if (this.position.x < -40 && this.position.y >= 255 && this.position.y <= 337) {
       if (this.climbTick(held.length ? held.reverse() : [face], run ? 2 : 1)) return
     }
-    const speed = run ? 120 : 60
+    const speed = this.mounted ? 60 * this.gallop.speed : run ? 120 : 60
     this.boots.velocity.set(dx, dy).normalize().scale(speed)
     this.physics.world.step(1 / 60)
     // A resident reserves the space at both ends of its current step.

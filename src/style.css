@@ -794,7 +794,7 @@ kbd {
   margin: 0;
 }
 #guide .chart {
-  width: min(100% - 6px, max(214px, (100dvh - 495px) * 0.6));
+  width: min(100% - 6px, max(198px, (100dvh - 542px) * 0.6));
 }
 #destinations button {
   min-height: 42px;
@@ -1040,7 +1040,7 @@ kbd {
 }
 @media (min-width: 600px) and (min-height: 511px) and (max-height: 820px) {
   #guide .chart {
-    width: min(100% - 6px, max(235px, calc(60dvh - 270px)));
+    width: min(100% - 6px, max(198px, calc(60dvh - 300px)));
   }
   #destinations button {
     min-height: 36px;

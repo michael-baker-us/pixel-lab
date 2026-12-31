@@ -33,8 +33,16 @@ export const stations = [
   { name: 'Swimming', ...at(3, 19), facing: 'east' },
   { name: 'Gliding', ...at(-10, 32), facing: 'east' },
   { name: 'Last Stand', ...at(10, -21), facing: 'east' },
+  { name: 'Riding', ...at(-10, -18), facing: 'east' },
 ] as const
-export const shortcuts = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'F', 'G', 'P', 'N']
+export const shortcuts = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'F', 'G', 'P', 'N', 'K']
+export const paddock = { west: -320, east: 32, north: -400, south: -272, gate: -256 }
+export const track = { left: -224, right: -64, y: -336, radius: 48 }
+export const saddle = at(-8, -18)
+export const hay = [at(-13, -21), at(-12, -21), at(-6, -21), at(-5, -21)]
+export const horseshoes = [at(-4, -18), at(-1, -21), at(-9, -24), at(-17, -21), at(-14, -18)]
+// The south passage stays open on foot. Riders stop at the rail.
+export const ridingGate = [-1, 0, 1].map(i => ({ x: paddock.gate + i * tile, y: paddock.south + tile }))
 export const summit = stations[13]
 export const gliderField = { halfWidth: 336, top: 400, bottom: 736 }
 // Tile centers along the rim. A ring of solid tiles separates the meadow
@@ -79,7 +87,7 @@ export function onSummit(p: Point) {
   return p.x >= west - 4 && p.x <= east + 4 && p.y >= north - 5 && p.y < south + tile / 2
 }
 export function stationAt(p: Point) {
-  if (p.y < -264) return 14
+  if (p.y < -264) return p.x < 64 ? 15 : 14
   if (p.y >= 392) return 13
   if (p.y >= 232 && p.x <= -24) return 11
   if (p.y >= 232 && p.x >= 24) return 12
@@ -186,7 +194,9 @@ export function openGround(x: number, y: number) {
     return onSummit({ x, y })
   }
   if (y < -208) {
-    if (y > -272) return Math.abs(x - 192) <= 16
+    if (y > paddock.south) return Math.abs(x - 192) <= 16 || Math.abs(x - paddock.gate) <= tile
+    if (x >= paddock.west && x <= paddock.east)
+      return y >= paddock.north && !hay.some(bale => x === bale.x && y === bale.y)
     return y >= -400 && Math.abs(x - 192) <= 96
   }
   if (ax > 18 * tile) return false

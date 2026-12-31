@@ -1,3 +1,4 @@
+import { goldShoe, horse, spurMeter } from './art/riding.ts'
 import { ember } from './laststand.ts'
 import { fieldWisp, warning, spirit } from './art/laststand.ts'
 import { checkDuration } from './stamina.ts'
@@ -22,6 +23,7 @@ import {
   feathers,
   updraft,
   rings,
+  horseshoes,
   vineBerry,
   climbAt,
   outdoorActivity,
@@ -54,12 +56,21 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   atlas.width = halfWidth * 2
   atlas.height = mapHeight
   const ctx = atlas.getContext('2d')!
-  function paint() {
+  function paint(player: Walker) {
     ctx.drawImage(
       scene.textures.get(land).getSourceImage() as HTMLCanvasElement,
       0,
       -mapTop - halfHeight,
     )
+    if (!player.mounted) {
+      const pony = new Art(48, 40, 24, 36)
+      horse(pony, player.horse.facing, 0)
+      ctx.drawImage(pony.canvas, halfWidth + player.horse.x - 24, player.horse.y - mapTop - 36)
+    }
+    const shoe = goldShoe(0).canvas
+    for (const item of horseshoes) {
+      if (!player.shoes.has(item)) ctx.drawImage(shoe, halfWidth + item.x - 10, item.y - mapTop - 19)
+    }
     for (const ring of rings) {
       if (adventure.practice.pickups.collected.has(ring)) continue
       ctx.drawImage(swimRing(false, 0).canvas, halfWidth + ring.x - 12, ring.y - mapTop - 12)
@@ -120,6 +131,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     )
     return { frames, image: scene.add.image(left, top, frames[0]).setOrigin(0).setDepth(-900) }
   })
+  const pony = new Art(48, 40, 24, 36)
+  const steed = scene.add.image(0, 0, texture('horse', () => pony))
+  const shoeFrames = [0, 1].map(i => texture('shoe' + i, () => goldShoe(i)))
+  const prizes = horseshoes.map(point => scene.add.image(point.x, point.y - 8, shoeFrames[0]).setDepth(point.y - 2))
   const floats = [false, true].map((done) =>
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
@@ -289,6 +304,19 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       wind(air, phase / 15)
       windFrame = phase
     }
+    const parked = player.horse
+    steed.setVisible(!player.mounted && Math.abs(cy - parked.y) < h / 2 + 36)
+    if (steed.visible) {
+      steed.setPosition(parked.x, parked.y - 16)
+      if (steed.depth !== parked.y) steed.setDepth(parked.y)
+      pony.ctx.clearRect(-24, -36, 48, 40)
+      horse(pony, parked.facing, Math.floor(t * 4))
+    }
+    prizes.forEach((prize, i) => {
+      prize.setVisible(!player.shoes.has(horseshoes[i]))
+      const frame = shoeFrames[(Math.floor(t * 3) + i) % 2]
+      if (prize.texture.key !== frame) prize.setTexture(frame)
+    })
     const trial = adventure.trial
     const boss = trial.position
     wispImage.setVisible(trial.hp > 0 && Math.abs(cy - boss.y) < h / 2 + 42)
@@ -304,10 +332,18 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     const falling = action?.kind === 'fall'
     const rescue = action?.kind === 'rescue'
     const onVines = climbAt(pos) === 'vine'
-    const recovering = !flight && !falling && !onVines && surface === 'grass' && player.stamina < 1
-    const meter = flight || surface === 'swim' || onVines || falling || recovering ? Math.ceil(player.stamina * 100) : -1
+    const charge = player.mounted ? Math.floor(player.gallop.spurs * 7) : -1
+    const burst = Math.ceil(player.gallop.progress * 25)
+    const recovering = !player.mounted && !flight && !falling && !onVines && surface === 'grass' && player.stamina < 1
+    const showStamina = flight || surface === 'swim' || onVines || falling || recovering
+    const meter = showStamina ? Math.ceil(player.stamina * 100) : -1
     const pulse = meter >= 0 && meter <= 25 && Math.floor(t * 6) % 2 === 1
+    const gait = player.moving ? traveler.frame : Math.floor(t * 4) % 8
     const key = [
+      player.mounted ? gait : -1,
+      charge,
+      burst,
+      player.gallop.ready,
       flight?.frame,
       meter,
       recovering,
@@ -343,7 +379,8 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
           art.ctx.translate(0, 11)
         }
       }
-      if (flight) {
+      if (player.mounted) horse(art, traveler.facing, gait, traveler)
+      else if (flight) {
         const size = 8 - Math.floor(altitude / 14)
         if (!overCliff(pos.x, pos.y)) art.oval(0, 0, size, 2, C.d)
         art.ctx.translate(0, -altitude)
@@ -375,7 +412,8 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
         )
       }
       art.ctx.restore()
-      if (meter >= 0) {
+      if (player.mounted) spurMeter(art, charge, burst, player.gallop.ready)
+      else if (meter >= 0) {
         art.ctx.save()
         art.ctx.translate(flight ? 18 : 15, (flight ? -10 : -17) - altitude)
         staminaWheel(art, meter, recovering, pulse)

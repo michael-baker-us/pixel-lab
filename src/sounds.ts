@@ -11,6 +11,7 @@ export function sound(cue: Cue) {
   const ctx = context
   if (!ctx || ctx.state !== 'running') return
   const [length, start, end, level] = {
+    hoof: [0.08, 820, 125, 0.18],
     sail: [0.26, 1700, 260, 0.22],
     swing: [0.125, 4300, 750, 0.17],
     guard: [0.095, 5200, 2100, 0.27],

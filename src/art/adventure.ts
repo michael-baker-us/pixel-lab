@@ -171,7 +171,7 @@ function boot(p: Art, x: number, y: number) {
   p.stamp(x - 2, y - 5, ['kkkk', 'khhk', 'ktbk', 'kbbk', 'kkk.'], C)
 }
 
-function cloakAndHead(p: Art, side: boolean, back: boolean, blink: boolean, raised: boolean) {
+export function cloakAndHead(p: Art, side: boolean, back: boolean, blink: boolean, raised: boolean) {
   // Teal travel cloak, a brass belt and a long wind-blown scarf.
   p.stamp(
     -6,

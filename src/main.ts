@@ -13,6 +13,8 @@ import { createScene } from './scene.ts'
 import {
   outdoorActivity,
   feathers,
+  horseshoes,
+  paddock,
   onSummit,
   halfWidth,
   mapTop,
@@ -54,7 +56,7 @@ function start(game: Phaser.Scene) {
     gems = -1
   function attack(key: string) {
     enableEffects()
-    if (!player.action && !player.flight && !onSummit(player.position) && !field.held && !outdoorActivity(player.position)) adventure.press(key)
+    if (!player.mounted && !player.action && !player.flight && !onSummit(player.position) && !field.held && !outdoorActivity(player.position)) adventure.press(key)
   }
   strike.onpointerdown = (e) => {
     e.preventDefault()
@@ -95,6 +97,10 @@ function start(game: Phaser.Scene) {
   const pad = get('pad')
   const runKey = get('runKey')
   const runButtons = new Set<string>()
+  function runOrSpur(key: string) {
+    if (player.mounted && !runButtons.has(key)) player.gallop.spur()
+    runButtons.add(key)
+  }
   const keys: Record<string, Facing> = {
     ArrowDown: 'south',
     ArrowUp: 'north',
@@ -155,7 +161,10 @@ function start(game: Phaser.Scene) {
     if (player.action || adventure.swing) return
     enableEffects()
     const area = stationAt(player.position)
-    if (area === 14 && !field.held) {
+    if (area === 15 && !field.held) {
+      adventure.clear()
+      player.ride()
+    } else if (area === 14 && !field.held) {
       if (!adventure.trial.target) challenge()
     } else if (area === 13 && !field.held) {
       adventure.clear()
@@ -169,7 +178,9 @@ function start(game: Phaser.Scene) {
     field.item = (field.item + 1) % tools.length
     intro.updateItem(tools[field.item])
   }
+  const rollButton = get('roll')
   function roll() {
+    if (player.mounted) return player.gallop.brake()
     if (adventure.swing || field.held) return
     enableEffects()
     if (player.maneuver('roll', field.solid)) sound('swing')
@@ -182,7 +193,7 @@ function start(game: Phaser.Scene) {
     changeItem()
     cycle.blur()
   }
-  get('roll').onpointerdown = roll
+  rollButton.onpointerdown = roll
   let pointer: number | undefined
   function release() {
     adventure.clear()
@@ -200,7 +211,7 @@ function start(game: Phaser.Scene) {
     release()
     lab.close()
     menu.setAttribute('aria-labelledby', map ? 'areasTitle' : 'settingsTitle')
-    if (map) scene.paint()
+    if (map) scene.paint(player)
     get('guide').hidden = !map
     get('options').hidden = map
     get('pin').style.left = 50 + (player.position.x / halfWidth) * 50 + '%'
@@ -289,7 +300,7 @@ function start(game: Phaser.Scene) {
       enableEffects()
       player.press(e.code, keys[e.code])
     }
-    if (e.code === 'KeyB' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') runButtons.add(e.code)
+    if (e.code === 'KeyB' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') runOrSpur(e.code)
   })
   window.addEventListener('keyup', (e) => {
     adventure.release(e.code)
@@ -320,7 +331,7 @@ function start(game: Phaser.Scene) {
       } else player.release('cross')
       player.press('pointer', facing)
     }
-    if (e.currentTarget === canvas && distance > 60) runButtons.add('drag')
+    if (e.currentTarget === canvas && distance > 60) runOrSpur('drag')
     else runButtons.delete('drag')
   }
   for (const surface of [canvas, pad]) {
@@ -349,7 +360,7 @@ function start(game: Phaser.Scene) {
   runKey.onpointerdown = (e) => {
     runKey.setPointerCapture(e.pointerId)
     runKey.classList.add('down')
-    runButtons.add('button')
+    runOrSpur('button')
   }
   runKey.onlostpointercapture = () => {
     runKey.classList.remove('down')
@@ -367,10 +378,24 @@ function start(game: Phaser.Scene) {
       const dt = elapsed * (field.tuning.slow ? 0.25 : 1)
       time += dt
       player.speed = field.tuning.speed
+      const collected = player.shoes.size
+      const spurs = player.gallop.spurs
+      // The gallop has a short pair of hoof beats followed by a longer suspension.
+      const beat = player.running ? 3 : 4
+      const step = player.stride < beat
       const finished = player.advance(dt, always.checked || runButtons.size > 0, field.solid)
-      const busy = !!player.flight || onSummit(player.position) || !!outdoorActivity(player.position) || player.action?.kind === 'fall'
+      if (player.shoes.size > collected) sound('pickup')
+      else if (player.mounted && player.moving && (player.gallop.spurs < spurs || (player.stride < beat) !== step))
+        sound('hoof')
+      const busy = player.mounted || !!player.flight || onSummit(player.position) || !!outdoorActivity(player.position) || player.action?.kind === 'fall'
       strike.toggleAttribute('disabled', busy)
-      get('roll').toggleAttribute('disabled', busy)
+      rollButton.toggleAttribute('disabled', busy && !player.mounted)
+      const rollLabel = player.mounted ? 'Brake' : 'Roll'
+      if (rollButton.textContent !== rollLabel) {
+        intro.riding(player.mounted)
+        rollButton.textContent = rollLabel
+        runKey.setAttribute('aria-label', player.mounted ? 'Tap to gallop' : 'Hold to run')
+      }
       field.dodging = player.action?.kind === 'roll' || player.action?.kind === 'jump'
       if (adventure.health > 0) {
         const push = adventure.advance(dt, player.position, player.facing, player.aim)
@@ -411,10 +436,19 @@ function start(game: Phaser.Scene) {
     if (active) {
       let status = field.status(player.position)
       const gliding = zone === 13 && !field.held
+      const riding = zone === 15 && !field.held
       const trial = zone === 14 && !field.held
       const boss = adventure.trial
       const fighting = !!boss.target
-      if (trial) {
+      if (riding) {
+        const count = player.shoes.size
+        const gait = player.running ? 'Gallop' : player.moving ? 'Trot' : player.gallop.spurs < 1 ? 'Resting' : 'Mounted'
+        if (!player.mounted) status = player.nearHorse ? 'Ready to ride' : 'Walk up to the horse'
+        else if (player.position.y >= paddock.south && Math.abs(player.position.x - paddock.gate) <= 24)
+          status = 'Dismount to leave'
+        else status = count === horseshoes.length ? 'All horseshoes collected!' :
+          gait + ' · ' + count + ' / ' + horseshoes.length + ' horseshoes'
+      } else if (trial) {
         if (fighting) status = 'Ember Wisp ' + boss.hp + '/' + maxHp + ' · ' + boss.state.hint
         else if (boss.hp) status = 'Challenge the Ember Wisp'
         else status = boss.survived ? 'Survived · 1 heart' : 'Victory · Ember Wisp defeated!'
@@ -433,13 +467,15 @@ function start(game: Phaser.Scene) {
         status = 'Recovering · Wait to grip vines'
       if (readout.hidden === Boolean(status)) readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
-      const canUse = (trial && !fighting) || gliding || field.held || [6, 7, 9, 10].includes(zone)
-      use.toggleAttribute('disabled', gliding && (player.flight ? player.winded : onSummit(player.position)))
+      const canUse = riding || (trial && !fighting) || gliding || field.held || [6, 7, 9, 10].includes(zone)
+      use.toggleAttribute('disabled', riding ? !player.mounted && !player.nearHorse :
+        gliding && (player.flight ? player.winded : onSummit(player.position)))
       const canCycle = zone === 10 && !field.held
       if (use.hidden === canUse) use.hidden = !canUse
       if (cycle.hidden === canCycle) cycle.hidden = !canCycle
       if (canUse) {
-        const text = trial ? 'Fight' : gliding ? player.gliderLabel : field.label(player.position, player.facing)
+        const text = riding ? (player.mounted ? 'Dismount' : 'Mount') :
+          trial ? 'Fight' : gliding ? player.gliderLabel : field.label(player.position, player.facing)
         if (useLabel.textContent !== text) useLabel.textContent = text
       }
     }

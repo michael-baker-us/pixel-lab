@@ -1,3 +1,4 @@
+import { ridingGround } from './riding.ts'
 import { court } from './laststand.ts'
 import { airfield } from './glider.ts'
 import { outdoors } from './outdoors.ts'
@@ -234,6 +235,7 @@ export function ground() {
   }
   annex(p)
   court(p)
+  ridingGround(p)
   p.stamp(-4, -35, ['...h...', '..hhh..', '.hhhhh.', 'hhhhhhh', '..hhh..', '..hhh..'], C)
   edging(p, -144, 204, 288)
   outdoors(p)

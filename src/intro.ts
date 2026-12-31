@@ -32,6 +32,10 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
     move('Walk off any edge · Steer'),
     ['E', 'Open', 'Open / fold · Feather +1/3 stamina'],
   ],
+  Riding: [
+    ['E', 'Mount', 'Mount / dismount by the horse'],
+    ['Shift', 'B', 'Tap to gallop · One spur per tap'],
+  ],
   'Last Stand': [
     ['E', 'Fight', 'Fight the wisp · Fall to duel'],
     slash('Slash · Dodge lines and circles'),
@@ -43,6 +47,11 @@ const lessons: Record<(typeof stations)[number]['name'], Lesson> = {
   ],
 }
 
+const ridingLesson: Lesson = [
+  ['Shift', 'B', 'Tap to gallop · Repeat on green'],
+  ['C', 'Brake', 'End the gallop early'],
+]
+
 export function setupIntro() {
   const card = document.getElementById('tips')!
   const help = document.getElementById('help')!
@@ -50,6 +59,7 @@ export function setupIntro() {
   const touch = matchMedia('(pointer: coarse)')
   let item = 'Bow'
   let zone = 0
+  let mounted = false
   let remaining = 0
 
   function hide() {
@@ -65,7 +75,8 @@ export function setupIntro() {
     badge.textContent = shortcuts[index]
     title.append(badge, name)
     card.replaceChildren(title)
-    for (const [key, button, action] of lessons[name]) {
+    const lesson = name === 'Riding' && mounted ? ridingLesson : lessons[name]
+    for (const [key, button, action] of lesson) {
       const line = document.createElement('div')
       const binding = document.createElement('kbd')
       const label = name === 'Items' && key === 'E' ? item : button
@@ -93,5 +104,9 @@ export function setupIntro() {
   function tick(seconds: number) {
     if (!card.hidden && !keep.checked && (remaining -= seconds) <= 0) hide()
   }
-  return { show, toggle, tick, updateItem }
+  function riding(value: boolean) {
+    mounted = value
+    if (!card.hidden) show(zone)
+  }
+  return { show, toggle, tick, updateItem, riding }
 }
