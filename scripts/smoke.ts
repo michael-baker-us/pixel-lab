@@ -255,6 +255,35 @@ for (const mobile of [false, true]) {
     assert.equal(await page.getAttribute('#hearts', 'aria-label'), '3 of 3 hearts')
     await action()
     await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Walk off'))
+    await jump(14)
+    await action()
+    await page.waitForFunction(() => document.querySelector('#readout')!.textContent!.includes('Rush'))
+    await page.screenshot({ path: 'test-results/' + label + '-boss.png' })
+    await page.waitForSelector('#duel[open]:not([data-busy])', { timeout: 12000 })
+    assert.equal(await page.getAttribute('#hearts', 'aria-label'), '0 of 3 hearts')
+    assert.equal(await page.textContent('#resolve'), '1 / 3 HP')
+    assert.equal(await page.textContent('#hp'), '10 / 10 HP')
+    await page.screenshot({ path: 'test-results/' + label + '-power.png' })
+    if (mobile) await press('#reroll')
+    else await page.keyboard.press('2')
+    await page.waitForSelector('#keepPower:enabled')
+    assert.ok(await page.isDisabled('#reroll'))
+    await press('#keepPower')
+    assert.ok(await page.locator('#forecast').isVisible())
+    assert.equal(await page.textContent('#strikeRisk'), 'Fatal counter')
+    await page.screenshot({ path: 'test-results/' + label + '-laststand.png' })
+    if (mobile) await press('#parryMove')
+    else await page.keyboard.press('3')
+    await page.waitForSelector('#timing')
+    await page.waitForTimeout(350)
+    await page.screenshot({ path: 'test-results/' + label + '-parry.png' })
+    await page.waitForFunction(() => parseFloat(document.getElementById('needle')!.style.left) > 90)
+    await page.waitForFunction(() => parseFloat(document.getElementById('needle')!.style.left) < 12)
+    if (mobile) await press('#timing')
+    else await page.keyboard.press('Space')
+    await page.waitForSelector('#duel[data-result=broken]:not([data-busy])')
+    await press('#finishDuel')
+    await page.waitForSelector('#hearts[aria-label="3 of 3 hearts"]')
     assert.deepEqual(errors, [])
     // Replay overlapping key presses on a controlled clock so a missed frame
     // cannot be hidden by a long real-time wait before checking the map.
@@ -329,6 +358,36 @@ for (const mobile of [false, true]) {
     await replay.clock.runFor(500)
     await replay.keyboard.up('ArrowRight')
     assert.match(await replay.locator('#readout').innerText(), /Swimming.*1 \/ 3 rings/)
+    // Use the stepped clock to land parries without depending on host input latency.
+    await replay.keyboard.press('n')
+    await replay.clock.runFor(70)
+    await replay.keyboard.press('e')
+    await replay.clock.runFor(8500)
+    await replay.keyboard.press('Enter')
+    const power = Number(await replay.locator('#strikeDamage').innerText())
+    for (let i = 0; i < 5; i++) {
+      const attack = await replay.locator('#currentAttack').innerText()
+      if (await replay.locator('#nextAttack').textContent() === 'Free hit') {
+        await replay.keyboard.press('2')
+        for (const duration of [1040, 1400, 1200]) {
+          const safe = replay.locator('#lanes [data-safe]')
+          await safe.click()
+          await replay.clock.runFor(duration)
+        }
+        assert.ok(await replay.locator('#lanes').isHidden())
+      } else if (attack === 'Free hit' || i === 4) await replay.keyboard.press('1')
+      else {
+        await replay.keyboard.press('3')
+        const center = attack === 'Rush' ? 1958 : 1661
+        await replay.clock.runFor(center - (power === 1 ? 0 : 60))
+        await replay.keyboard.press('Space')
+      }
+      await replay.clock.runFor(600)
+    }
+    assert.equal(await replay.getAttribute('#duel', 'data-result'), 'won')
+    await replay.keyboard.press('Enter')
+    await replay.clock.runFor(200)
+    assert.equal(await replay.getAttribute('#hearts', 'aria-label'), '1 of 3 hearts')
     await replay.close()
     console.log(label, 'passed')
   } finally {

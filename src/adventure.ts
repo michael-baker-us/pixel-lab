@@ -11,6 +11,7 @@ import {
   type Occupant,
 } from './world.ts'
 
+import { Trial } from './laststand.ts'
 import { Practice } from './practice.ts'
 import { slashDuration, spinDuration, swordPose, type Swing } from './sword.ts'
 
@@ -89,6 +90,7 @@ function moveEnemy(e: Enemy, dx: number, dy: number, residents: Occupant[]) {
 
 export class Adventure {
   swing?: Swing
+  trial = new Trial()
   health = 3
   gems = 0
   invulnerable = 0
@@ -172,6 +174,7 @@ export class Adventure {
     this.clear()
     this.swing = undefined
     this.health = 3
+    this.trial = new Trial()
     this.invulnerable = 0
     this.guarding = 0
     if (!zone || zone === 1) this.enemies = creatures(this.spawnType, this.spawnCount)
@@ -203,6 +206,13 @@ export class Adventure {
       half = Math.abs(end - start) / 2
     this.practice.sweep = { origin: { ...player }, angle, half: half + 0.28, life: 0.09 }
     const hits = (p: Point) => inArc(player, p, angle, half, this.practice.tuning.reach)
+    const ember = this.trial.position
+    if (this.trial.vulnerable && !this.struck.has(ember) && hits(ember)) {
+      this.struck.add(ember)
+      this.trial.strike(s.kind === 'spin')
+      this.burst(ember, this.trial.hp ? 'spark' : 'star')
+      this.cue(this.trial.hp ? 'hit' : 'pickup')
+    }
     for (const p of this.practice.props) {
       if (!this.struck.has(p) && hits(p)) {
         this.struck.add(p)
@@ -291,6 +301,14 @@ export class Adventure {
     let knockback: Point | undefined
     const damage = (incoming: Point) => {
       knockback ??= this.damage(player, incoming)
+    }
+    const blast = this.trial.advance(dt, player)
+    if (blast) {
+      this.burst(blast.point, 'spark')
+      if (blast.hit) {
+        const dx = player.x - this.trial.position.x, dy = player.y - this.trial.position.y
+        damage(Math.hypot(dx, dy) > 1 ? { x: dx, y: dy } : { x: -aim.x, y: -aim.y })
+      }
     }
     this.practice.advance(
       dt,

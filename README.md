@@ -1,10 +1,10 @@
 # Willowbrook practice grounds
 
-Thirteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
+Fourteen connected outdoor areas for testing movement, combat, items and interactions. Open `dist/index.html` in a browser after building. The prototype works offline.
 
 ![The traveler between a sand arena and cuttable grass](docs/willowbrook.png)
 
-[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
+[Watch a practice run](docs/practice.gif) · [Climbing and swimming](docs/outdoors.gif) · [Glider practice](docs/gliding.png) · [Last Stand](docs/laststand.png) · [See the map](docs/grounds.png) · [See the four-tone palette](docs/four-tones.png)
 
 ## Quick tests
 
@@ -27,7 +27,26 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. The gold berry at the bend restores one-third of the stamina wheel once per climb, up to a full wheel. It returns when you reach the top or bottom, including after a fall. |
 | G | Swimming | Swim through all three gold rings. Each ring restores one-third of the stamina wheel once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
 | P | Gliding | Walk or run off any edge of the cliff. Press E or tap Open during the fall. Steer with the movement keys or D-pad. |
+| N | Last Stand | Press E or tap Fight to challenge the Ember Wisp. Win in the field or face a final duel when your hearts run out. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Center. |
+
+**[Ember Wisp fight](docs/ember.png).** Start with three hearts in the court north of Terrain. Sidestep the rush lane, keep moving during the hunt and get out of the flare circle. Press C to roll. Attack when stars appear over the wisp. A slash deals 1 HP and a charged spin deals 2. The wisp has 10 HP and speeds up at half health. Defeat it here to win outright.
+
+**[Last Stand](docs/laststand.png).** Lose your last heart and the field freezes. The wisp keeps its exact remaining HP. You have one bar left. Win within five turns to get back up with one heart. A single hit or running out of turns ends your attempt. Retry starts a new field fight.
+
+**[Strike power](docs/power.png).** A six-sided die sets your Strike damage for the entire duel. A roll of 1–2 gives 1 damage, 3–5 gives 2, and 6 gives 3. Press **1** to keep the result or **2** to reroll once. The second roll is final, even if it’s lower. Neither choice spends a turn.
+
+**When can I Strike twice?** A **Free hit** means the Wisp skips its attack this turn. You act first again next turn. Look for **2 Strikes to win** when both hits together will finish it. For example, with 2 power and a Dodge bonus, you can deal 4 now and 2 next turn. At 7 HP the Wisp survives both hits, so take the free hit and Parry next turn.
+
+**[Dodge](docs/dodge.png).** The first wave waits for you. Move with **← →** or **A/D**, or tap an island. Reach **SAFE** before the fireballs land. The safe island changes after every wave. Get caught once and the duel ends. Clear all three waves to avoid the attack. If **Next** shows **Free hit**, your next Strike also gains 2 damage.
+
+Choose a move by number, arrows and Enter, or tap. Take as long as you need to plan.
+
+| Move | When to use it |
+| --- | --- |
+| 1 Strike | Hit first for your rolled damage. Finish the wisp or take a free hit to avoid retaliation. |
+| 2 Dodge | Jump between islands to evade three waves. Use once per duel, before the final turn. |
+| 3 Parry | The marker bounces until you tap or press Space. Land in gold on either pass to reflect 2 damage, or hit the bright center for 3. A miss is fatal. |
 
 **Gold feathers.** You can walk underneath a hovering feather without collecting it. Fly through a feather with the sail open to restore one-third of the stamina wheel, up to full. Each edge has a feather, with one more beyond the blue updraft. A check mark confirms the pickup. Each feather returns on landing, even after a hard fall. Folding and reopening the sail keeps spent feathers hidden.
 
@@ -43,7 +62,7 @@ To reach the new drills on foot, head south through the rock course. Turn left f
 
 Purple wisps take one hit and red ones take two. They return after eight seconds once you move away. A slash makes a wisp flash and skid. A charged spin sends it farther. Collect amber where the wisp disappears. Face a wisp with your sword put away to block and repel it.
 
-[Watch knockback in slow motion](docs/knockback.gif). To test it yourself, press **5** and face left to take a bolt from behind. An unblocked hit costs one heart and interrupts your swing. You skid for 16 frames, then regain control while still protected. The protection lasts 80 frames from impact. Adjust **Knockback** in the Lab to change the distance for both you and the wisps. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the current drill.
+[Watch knockback in slow motion](docs/knockback.gif). To test it yourself, press **5** and face left to take a bolt from behind. An unblocked hit costs one heart and interrupts your swing. You skid for 16 frames, then regain control while still protected. The protection lasts 80 frames from impact. Adjust **Knockback** in the Lab to change the distance for both you and the wisps. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the current drill outside Last Stand.
 
 ## Practice lab
 
@@ -100,6 +119,7 @@ Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and 
 
 - `src/practice.ts` manages props, projectiles, interaction prompts and counters. `src/lab.ts` connects the tuning panel to the simulation.
 - `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after a player gesture.
+- `src/laststand.ts` handles the Ember Wisp challenge and turn rules. `src/duel.ts` manages the duel controls and `src/art/laststand.ts` draws the court and battle scene.
 - `src/glider.ts` handles lift, steering and descent. `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
 - `src/world.ts` defines stations, monster nests, grass beds and collision cells. Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south.
 - `src/art/ground.ts` draws the field and reads the same rock positions used for collisions. Seeded variation keeps the scenery stable across reloads.

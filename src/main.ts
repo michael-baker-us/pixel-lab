@@ -1,3 +1,5 @@
+import { maxHp } from './laststand.ts'
+import { setupDuel } from './duel.ts'
 import { setupIntro } from './intro.ts'
 import { setupLab } from './lab.ts'
 import { tools } from './practice.ts'
@@ -105,6 +107,10 @@ function start(game: Phaser.Scene) {
   }
   const chart = document.querySelector('.chart')!
   chart.append(scene.atlas)
+  // Center markers within their courts even when the arrival point sits at the entrance.
+  const markerX: Record<number, number> = {
+    1: -104, 2: 104, 4: -224, 5: 224, 8: 184, 12: 160, 14: 192,
+  }
   for (const [i, station] of stations.entries()) {
     if (!i) continue
     const button = document.createElement('button')
@@ -118,23 +124,40 @@ function start(game: Phaser.Scene) {
     marker.title = station.name
     marker.setAttribute('aria-label', 'Go to ' + station.name)
     marker.onclick = () => restart(i)
-    const offset = i === 1 ? -42 : i === 2 ? 42 : i === 12 ? 112 : 0
-    marker.style.left = 50 + ((station.x + offset) / halfWidth) * 50 + '%'
+    marker.style.left = 50 + ((markerX[i] ?? station.x) / halfWidth) * 50 + '%'
     marker.style.top = ((station.y - mapTop + (i === 3 ? 48 : 0)) / mapHeight) * 100 + '%'
     chart.append(marker)
   }
-  get('destinations').append(get('hub'))
   const lab = setupLab(adventure, () => restart(1))
   const use = get('use'),
     cycle = get('cycle'),
     drill = get('drill'),
     readout = get('readout')
   const useLabel = use.querySelector('span')!
+  function challenge() {
+    restart(14)
+    adventure.trial.start(player.position)
+    sound('charge')
+  }
+  const duel = setupDuel((outcome) => {
+    if (outcome === 'retry') return challenge()
+    if (outcome === 'revive') {
+      release()
+      adventure.health = 1
+      adventure.invulnerable = 0
+      adventure.trial.target = undefined
+      adventure.trial.hp = 0
+      adventure.trial.survived = true
+      sound('pickup')
+    } else restart(14)
+  })
   function interact() {
     if (player.action || adventure.swing) return
     enableEffects()
     const area = stationAt(player.position)
-    if (area === 13 && !field.held) {
+    if (area === 14 && !field.held) {
+      if (!adventure.trial.target) challenge()
+    } else if (area === 13 && !field.held) {
       adventure.clear()
       player.glide()
       if (player.flight?.open) sound('sail')
@@ -224,6 +247,7 @@ function start(game: Phaser.Scene) {
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+    if (duel.dialog.open) return duel.key(e)
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) {
       if (!menu.open && e.code === 'Escape') lab.close()
       if (e.code !== 'KeyM' && e.code !== 'KeyB') return
@@ -334,8 +358,13 @@ function start(game: Phaser.Scene) {
 
   let time = 1
   game.events.on('update', (_now: number, delta: number) => {
-    const dt = Math.max(0, Math.min(0.05, delta / 1000)) * (field.tuning.slow ? 0.25 : 1)
+    const elapsed = Math.max(0, Math.min(0.05, delta / 1000))
+    if (duel.dialog.open) {
+      duel.tick(elapsed)
+      return
+    }
     if (!menu.open) {
+      const dt = elapsed * (field.tuning.slow ? 0.25 : 1)
       time += dt
       player.speed = field.tuning.speed
       const finished = player.advance(dt, always.checked || runButtons.size > 0, field.solid)
@@ -356,11 +385,17 @@ function start(game: Phaser.Scene) {
       }
       // Finish the last flinch before resetting, even if the shove crossed an area boundary.
       if (adventure.health === 0 && !player.action) {
-        restart(current)
-        get('modeName').textContent = 'Area reset'
-        get('modeName').animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
-          duration: 1600,
-        })
+        if (adventure.trial.target) {
+          release()
+          lab.close()
+          duel.open(adventure.trial.hp)
+        } else {
+          restart(current)
+          get('modeName').textContent = 'Area reset'
+          get('modeName').animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
+            duration: 1600,
+          })
+        }
       }
       intro.tick(Math.min(delta, 100) / 1000)
     }
@@ -376,7 +411,14 @@ function start(game: Phaser.Scene) {
     if (active) {
       let status = field.status(player.position)
       const gliding = zone === 13 && !field.held
-      if (gliding) {
+      const trial = zone === 14 && !field.held
+      const boss = adventure.trial
+      const fighting = !!boss.target
+      if (trial) {
+        if (fighting) status = 'Ember Wisp ' + boss.hp + '/' + maxHp + ' · ' + boss.state.hint
+        else if (boss.hp) status = 'Challenge the Ember Wisp'
+        else status = boss.survived ? 'Survived · 1 heart' : 'Victory · Ember Wisp defeated!'
+      } else if (gliding) {
         const flight = player.flight
         if (flight) {
           const state = player.winded ? 'Exhausted' : !flight.open ? 'Falling' : flight.rising ? 'Lift' : 'Gliding'
@@ -391,13 +433,13 @@ function start(game: Phaser.Scene) {
         status = 'Recovering · Wait to grip vines'
       if (readout.hidden === Boolean(status)) readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
-      const canUse = gliding || field.held || [6, 7, 9, 10].includes(zone)
+      const canUse = (trial && !fighting) || gliding || field.held || [6, 7, 9, 10].includes(zone)
       use.toggleAttribute('disabled', gliding && (player.flight ? player.winded : onSummit(player.position)))
       const canCycle = zone === 10 && !field.held
       if (use.hidden === canUse) use.hidden = !canUse
       if (cycle.hidden === canCycle) cycle.hidden = !canCycle
       if (canUse) {
-        const text = gliding ? player.gliderLabel : field.label(player.position, player.facing)
+        const text = trial ? 'Fight' : gliding ? player.gliderLabel : field.label(player.position, player.facing)
         if (useLabel.textContent !== text) useLabel.textContent = text
       }
     }

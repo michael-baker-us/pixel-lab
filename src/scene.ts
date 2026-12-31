@@ -1,3 +1,5 @@
+import { ember } from './laststand.ts'
+import { fieldWisp, warning, spirit } from './art/laststand.ts'
 import { checkDuration } from './stamina.ts'
 import { goldBerry, pickupCheck, staminaWheel, swimRing } from './art/outdoors.ts'
 import { extras, prop } from './art/practice.ts'
@@ -64,6 +66,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     }
     if (!adventure.practice.pickups.collected.has(vineBerry))
       ctx.drawImage(goldBerry(0).canvas, halfWidth + vineBerry.x - 10, vineBerry.y - mapTop - 18)
+    const foe = new Art(32, 32, 16, 30)
+    spirit(foe, 0)
+    const boss = adventure.trial
+    if (boss.hp) ctx.drawImage(foe.canvas, halfWidth + boss.position.x - 16, boss.position.y - mapTop - 30)
     const feather = goldFeather(0).canvas
     for (const f of feathers) {
       if (!adventure.practice.pickups.collected.has(f))
@@ -180,6 +186,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const sparks = scene.add.image(0, 0, texture('effects', () => fx)).setOrigin(0).setDepth(500)
   const fxTexture = sparks.texture as Phaser.Textures.CanvasTexture
 
+  const foe = new Art(40, 48, 20, 42)
+  const wispImage = scene.add.image(ember.x, ember.y - 18, texture('ember', () => foe)).setDepth(ember.y)
+  const warningArt = new Art(256, 192, 128, 96)
+  const circle = scene.add.image(192, ember.y, texture('warning', () => warningArt)).setDepth(-700)
   const air = new Art(64, 72, 32 - updraft.x, 44 - updraft.y)
   const gust = scene.add.image(updraft.x, updraft.y - 8, texture('wind', () => air)).setDepth(-800)
   let windFrame = -1
@@ -279,6 +289,16 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       wind(air, phase / 15)
       windFrame = phase
     }
+    const trial = adventure.trial
+    const boss = trial.position
+    wispImage.setVisible(trial.hp > 0 && Math.abs(cy - boss.y) < h / 2 + 42)
+    if (wispImage.visible) {
+      wispImage.setPosition(Math.round(boss.x), Math.round(boss.y) - 18)
+      if (wispImage.depth !== boss.y) wispImage.setDepth(boss.y)
+      fieldWisp(foe, trial, t)
+    }
+    circle.setVisible(!!trial.target && ['aim', 'mark'].includes(trial.state.kind))
+    if (circle.visible) warning(warningArt, trial)
     const swing = adventure.swing
     const surface = outdoorActivity(pos) ?? terrain(pos)
     const falling = action?.kind === 'fall'

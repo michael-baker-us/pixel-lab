@@ -99,13 +99,74 @@
       <button id="roll">Roll</button>
       <button id="runKey" aria-label="Hold to run">B</button>
     </div>
+    <dialog id="duel" aria-labelledby="duelTitle">
+      <div class="duelTop">
+        <strong id="duelTitle">Last Stand</strong>
+        <span id="turn"></span>
+        <button id="retreat">Retreat</button>
+      </div>
+      <div id="battlefield" aria-hidden="true">
+        <div id="foe"></div>
+        <span id="impact"></span>
+        <div id="fighter"></div>
+        <span id="response"></span>
+      </div>
+      <div id="islands" hidden></div>
+      <div class="gauges">
+        <div id="foeBar" class="panel">
+          <div>Ember Wisp <span id="hp"></span></div>
+          <div class="meter"></div>
+        </div>
+        <div id="resolveBar" class="panel">
+          <div>Traveler <span id="resolve"></span></div>
+          <div class="meter"></div>
+        </div>
+      </div>
+      <div class="duelLog" aria-live="polite">
+        <div class="duelHeading">
+          <strong id="intent"></strong>
+          <div id="forecast" hidden>
+            <span>Now <b id="currentAttack"></b></span>
+            <span id="upcoming">→ Next <b id="nextAttack"></b></span>
+          </div>
+        </div>
+        <div id="report"></div>
+      </div>
+      <div id="powerRoll" hidden>
+        <div id="odds" aria-label="Die roll to Strike damage">
+          <span>1–2 → 1 damage</span>
+          <span>3–5 → 2 damage</span>
+          <span>6 → 3 damage</span>
+        </div>
+        <button id="keepPower"><kbd>1</kbd><span>Keep</span></button>
+        <div id="die" aria-hidden="true"></div>
+        <button id="reroll"><kbd>2</kbd>Reroll</button>
+      </div>
+      <div id="choices">
+        <button id="strikeMove"><kbd>1</kbd>Strike<small><span id="strikeDamage"></span> damage · <span id="strikeRisk"></span></small></button>
+        <button id="dodgeMove"><kbd>2</kbd>Dodge<small></small></button>
+        <button id="parryMove"><kbd>3</kbd>Parry<small>Timed · Return 2–3</small></button>
+      </div>
+      <div id="lanes" hidden>
+        <button>Left <span></span></button>
+        <button>Center <span></span></button>
+        <button>Right <span></span></button>
+      </div>
+      <button id="timing" hidden>
+        <span id="track"><span id="zone"><span></span></span><span id="needle"></span></span>
+        Tap or press Space in gold
+      </button>
+      <button id="finishDuel"></button>
+    </dialog>
     <dialog class="panel" id="menu">
       <button class="close" aria-label="Close">×</button>
       <section id="guide">
-        <h1 id="areasTitle">Practice areas</h1>
+        <div class="areaHeading">
+          <h1 id="areasTitle">Practice areas</h1>
+          <button id="hub" data-zone="0"><kbd>0</kbd> Center</button>
+        </div>
         <div class="chart"><span id="pin"></span></div>
         <div id="destinations"></div>
-        <button id="hub" data-zone="0"><kbd>0</kbd> Center</button>
       </section>
       <section id="options">
         <h1 id="settingsTitle">Settings</h1>
@@ -133,7 +194,7 @@
         <label>Always run <input id="run" type="checkbox" /></label>
         <label>Keep area controls visible <input id="show" type="checkbox" /></label>
         <p>
-          Press 1–9, T, F, G or P to start a drill, R to retry or 0 to return to center. V switches
+          Press 1–9, T, F, G, P or N to start a drill, R to retry or 0 to return to center. V switches
           movement. L opens the practice lab.
         </p>
         <p>

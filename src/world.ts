@@ -2,8 +2,8 @@
 export const tile = 16
 export const halfWidth = 368,
   halfHeight = 640
-export const mapTop = -256,
-  mapHeight = 1024
+export const mapTop = -448,
+  mapHeight = 1216
 export type Point = { x: number; y: number }
 export type Facing = 'north' | 'east' | 'south' | 'west'
 export const directions: Record<Facing, Point> = {
@@ -32,8 +32,9 @@ export const stations = [
   { name: 'Climbing', ...at(-11, 21), facing: 'north' },
   { name: 'Swimming', ...at(3, 19), facing: 'east' },
   { name: 'Gliding', ...at(-10, 32), facing: 'east' },
+  { name: 'Last Stand', ...at(10, -21), facing: 'east' },
 ] as const
-export const shortcuts = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'F', 'G', 'P']
+export const shortcuts = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'F', 'G', 'P', 'N']
 export const summit = stations[13]
 export const gliderField = { halfWidth: 336, top: 400, bottom: 736 }
 // Tile centers along the rim. A ring of solid tiles separates the meadow
@@ -78,6 +79,7 @@ export function onSummit(p: Point) {
   return p.x >= west - 4 && p.x <= east + 4 && p.y >= north - 5 && p.y < south + tile / 2
 }
 export function stationAt(p: Point) {
+  if (p.y < -264) return 14
   if (p.y >= 392) return 13
   if (p.y >= 232 && p.x <= -24) return 11
   if (p.y >= 232 && p.x >= 24) return 12
@@ -183,7 +185,11 @@ export function openGround(x: number, y: number) {
     if (y > gliderCliff.south) return x === gliderCliff.stairs
     return onSummit({ x, y })
   }
-  if (ax > 18 * tile || y < -13 * tile) return false
+  if (y < -208) {
+    if (y > -272) return Math.abs(x - 192) <= 16
+    return y >= -400 && Math.abs(x - 192) <= 96
+  }
+  if (ax > 18 * tile) return false
   if (y > 12 * tile) {
     if (y < 240) return ax <= 16
     if (x === -32) return y >= 336
