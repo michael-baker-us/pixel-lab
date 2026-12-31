@@ -18,6 +18,7 @@ import {
 } from './world.ts'
 
 export type Mode = 'four' | 'free' | 'grid'
+export const actionFrames = { roll: 15, jump: 23, recoil: 16 }
 export const walkTime = 16 / 60,
   runTime = 8 / 60
 // Grid Engine floors each update to thousandths of a tile. Round the per-tick
@@ -62,7 +63,7 @@ export class Walker {
   stride = 0
   destination?: Point
   speed = 1
-  action?: { kind: 'jump' | 'roll'; frame: number; from: Point; to: Point }
+  action?: { kind: keyof typeof actionFrames; frame: number; from: Point; to: Point; travelFrames?: number }
   private queuedAction?: 'jump' | 'roll'
   private cooldown = 0
   private slide = 0
@@ -144,7 +145,47 @@ export class Walker {
     this.sync()
   }
 
-  // Resolve a dodge against the same cells as walking, including movable objects.
+  // Sweep the boots one pixel at a time so fast actions cannot cross walls or props.
+  private trace(target: Point, actors: Occupant[], kind: keyof typeof actionFrames) {
+    const from = this.position
+    const dx = target.x - from.x,
+      dy = target.y - from.y
+    const steps = Math.ceil(Math.hypot(dx, dy))
+    let to = from
+    for (let i = 1; i <= steps; i++) {
+      const p = { x: from.x + (dx * i) / steps, y: from.y + (dy * i) / steps }
+      if (outdoorActivity(p)) break
+      let valid = true
+      for (const x of [p.x - 3.99, p.x + 3.99])
+        for (const y of [p.y - 2.99, p.y + 2.99]) {
+          const col = Math.round(x / tile) * tile,
+            row = Math.round(y / tile) * tile
+          if (!openGround(col, row) && !(kind === 'jump' && dy && ledge(col, row) && i < steps)) valid = false
+        }
+      if (!valid || actors.some((a) => Math.abs(a.x - p.x) < 12 && Math.abs(a.y - p.y) < 9)) break
+      if (this.mode !== 'grid' || kind === 'recoil' || i % tile === 0) to = p
+    }
+    return to
+  }
+
+  knockback(push: Point, actors: Occupant[]) {
+    const from = this.position
+    let to = this.trace({ x: from.x + push.x, y: from.y + push.y }, actors, 'recoil')
+    if (this.mode === 'grid') {
+      // Interrupt a partial step, but only land on a reachable tile center.
+      const cell = toWorld(toTile(to))
+      const end = this.trace(cell, actors, 'recoil')
+      to = end.x === cell.x && end.y === cell.y ? cell : toWorld(toTile(from))
+    }
+    this.queuedAction = undefined
+    this.slide = 0
+    this.sync()
+    // A wall cuts the slide short without reducing the speed before contact.
+    const fraction = Math.hypot(to.x - from.x, to.y - from.y) / (Math.hypot(push.x, push.y) || 1)
+    const travelFrames = Math.max(1, Math.min(1, fraction) * actionFrames.recoil)
+    this.action = { kind: 'recoil', frame: 0, from, to, travelFrames }
+  }
+
   maneuver(kind: 'jump' | 'roll', actors: Occupant[]) {
     if (this.action || this.cooldown > 0 || outdoorActivity(this.position)) return false
     if (this.destination) {
@@ -157,20 +198,7 @@ export class Walker {
     const length = Math.hypot(vector.x, vector.y)
     const dx = vector.x / length,
       dy = vector.y / length
-    let to = from
-    for (let i = 1; i <= 32; i++) {
-      const p = { x: from.x + dx * i, y: from.y + dy * i }
-      if (outdoorActivity(p)) break
-      let valid = true
-      for (const x of [p.x - 3.99, p.x + 3.99])
-        for (const y of [p.y - 2.99, p.y + 2.99]) {
-          const col = Math.round(x / tile) * tile,
-            row = Math.round(y / tile) * tile
-          if (!openGround(col, row) && !(jump && dy && ledge(col, row) && i < 32)) valid = false
-        }
-      if (!valid || actors.some((a) => Math.abs(a.x - p.x) < 12 && Math.abs(a.y - p.y) < 9)) break
-      if (this.mode !== 'grid' || i % tile === 0) to = p
-    }
+    const to = this.trace({ x: from.x + dx * 32, y: from.y + dy * 32 }, actors, kind)
     if (jump && Math.hypot(to.x - from.x, to.y - from.y) < 32) return false
     this.action = { kind, frame: 0, from, to }
     this.slide = 0
@@ -179,12 +207,12 @@ export class Walker {
   }
   private motionTick() {
     const a = this.action!
-    const u = ++a.frame / (a.kind === 'roll' ? 15 : 23)
+    const u = Math.min(1, ++a.frame / (a.travelFrames ?? actionFrames[a.kind]))
     const k = a.kind === 'roll' ? 1 - (1 - u) ** 2 : u
     this.position = { x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k }
-    if (u >= 1) {
+    if (a.frame >= actionFrames[a.kind]) {
       this.action = undefined
-      this.cooldown = 9
+      this.cooldown = a.kind === 'recoil' ? 0 : 9
       this.sync()
     }
   }

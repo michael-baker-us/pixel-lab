@@ -32,7 +32,9 @@ To reach the new drills on foot, head south through the rock course. Follow the 
 
 **R** or **Reset** restarts the current area. Shortcuts and resets refresh the selected drill, restore hearts, clear amber and keep your settings. Return to the center with 0 to reset the whole field. Walking between areas preserves the current run.
 
-Purple wisps take one hit and red ones take two. They return after eight seconds once you move away. Face a wisp with your sword put away to automatically block and repel it. Hits from the side or behind, or while your guard is down, cost one heart and grant brief protection. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the current drill.
+Purple wisps take one hit and red ones take two. They return after eight seconds once you move away. A slash makes a wisp flash and skid. A charged spin sends it farther. Collect amber where the wisp disappears. Face a wisp with your sword put away to block and repel it.
+
+[Watch knockback in slow motion](docs/knockback.gif). To test it yourself, press **5** and face left to take a bolt from behind. An unblocked hit costs one heart and interrupts your swing. You skid for 16 frames, then regain control while still protected. The protection lasts 80 frames from impact. Adjust **Knockback** in the Lab to change the distance for both you and the wisps. Each third piece of amber restores one heart, up to three. Losing all hearts restarts the current drill.
 
 ## Practice lab
 

@@ -333,10 +333,14 @@ function start(game: Phaser.Scene) {
       const busy = !!outdoorActivity(player.position)
       strike.toggleAttribute('disabled', busy)
       get('roll').toggleAttribute('disabled', busy)
-      field.dodging = !!player.action
-      adventure.advance(dt, player.position, player.facing, player.aim)
-      if (adventure.health === 0) {
-        restart(stationAt(player.position))
+      field.dodging = player.action?.kind === 'roll' || player.action?.kind === 'jump'
+      if (adventure.health > 0) {
+        const push = adventure.advance(dt, player.position, player.facing, player.aim)
+        if (push) player.knockback(push, field.solid)
+      }
+      // Finish the last flinch before resetting, even if the shove crossed an area boundary.
+      if (adventure.health === 0 && !player.action) {
+        restart(current)
         get('modeName').textContent = 'Area reset'
         get('modeName').animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
           duration: 1600,
@@ -344,7 +348,7 @@ function start(game: Phaser.Scene) {
       }
       intro.tick(Math.min(delta, 100) / 1000)
     }
-    const zone = stationAt(player.position)
+    const zone = adventure.health === 0 ? current : stationAt(player.position)
     if (zone !== current) {
       current = zone
       intro.show(zone)

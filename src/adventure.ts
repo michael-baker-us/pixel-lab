@@ -15,6 +15,14 @@ import { Practice } from './practice.ts'
 import { slashDuration, spinDuration, swordPose, type Swing } from './sword.ts'
 
 export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup' | 'guard' | 'charge' | 'spin'
+export const protectionFrames = 80
+
+// Keep the full shove on the dominant axis, including glancing and diagonal hits.
+function impulse(direction: Point, pixels: number) {
+  const scale = pixels / (Math.max(Math.abs(direction.x), Math.abs(direction.y)) || 1)
+  return { x: direction.x * scale, y: direction.y * scale }
+}
+
 type Particle = Point & { vx: number; vy: number; age: number; kind: 'leaf' | 'spark' | 'star' }
 type Patch = Point & { timer: number }
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
@@ -54,11 +62,31 @@ function creatures(type: SpawnType = 'mixed', count = nests.length) {
       hurt: 0,
       phase: i * 1.4,
       hop: 0,
-      dx: 0,
-      dy: 0,
+      recoil: { x: 0, y: 0, slide: 0, blocked: false },
     }
   })
 }
+type Enemy = ReturnType<typeof creatures>[number]
+
+function moveEnemy(e: Enemy, dx: number, dy: number, residents: Occupant[]) {
+  // Check the whole path even at low frame rates and maximum knockback.
+  const steps = Math.ceil(Math.hypot(dx, dy))
+  for (let i = 0; i < steps; i++) {
+    const dest = { x: e.x + dx / steps, y: e.y + dy / steps }
+    if (
+      dest.x > -41 ||
+      dest.x < -133 ||
+      Math.abs(dest.y) >= 38 ||
+      !clear(dest) ||
+      residents.some((other) => distance(other, dest) < 12)
+    )
+      return false
+    e.x = dest.x
+    e.y = dest.y
+  }
+  return true
+}
+
 export class Adventure {
   swing?: Swing
   health = 3
@@ -77,12 +105,29 @@ export class Adventure {
       this.burst(p, 'star')
     }
   }
-  private damage(player: Point) {
+  private repel(e: Enemy, away: Point, kind: 'slash' | 'spin' | 'block') {
+    const blocked = kind === 'block'
+    const slide = (blocked ? 8 : e.hp ? 10 : 5) / 60
+    const speed = blocked ? 1.25 : kind === 'spin' ? 3 : 2
+    const velocity = impulse(away, speed * 60 * this.practice.tuning.knockback)
+    // Hold the struck sprite at contact for two ticks, then slide along the ground.
+    e.hurt = slide + (blocked ? 0 : 2 / 60)
+    e.hop = 0
+    e.recoil = { ...velocity, slide, blocked }
+  }
+  private damage(player: Point, incoming: Point) {
     if (this.invulnerable || this.practice.tuning.invincible || this.practice.dodging) return
     this.health = Math.max(0, this.health - 1)
-    this.invulnerable = 1.35
+    this.invulnerable = protectionFrames / 60
+    this.guarding = 0
     this.burst(player, 'spark')
     this.cue('hurt')
+    this.clear()
+    this.swing = undefined
+    this.practice.sweep = undefined
+    // Sixteen ticks at 1.25 pixels per tick with default tuning.
+    const length = 20 * this.practice.tuning.knockback
+    if (length) return impulse(incoming, length)
   }
   private block(p: Point) {
     this.guarding = 0.14
@@ -171,18 +216,14 @@ export class Adventure {
     for (const e of this.enemies) {
       if (!e.hp || this.struck.has(e) || !hits(e)) continue
       this.struck.add(e)
-      e.hurt = 0.24
       e.hp--
+      const away = distance(e, player)
+        ? { x: e.x - player.x, y: e.y - player.y }
+        : { x: Math.cos(s.heading), y: Math.sin(s.heading) }
+      this.repel(e, away, s.kind === 'spin' ? 'spin' : 'slash')
       this.burst(e, 'spark')
       this.cue('hit')
-      if (!e.hp) {
-        e.timer = 8
-        this.drops.push({ x: e.x, y: e.y, age: 0 })
-      } else {
-        const a = Math.atan2(e.y - player.y, e.x - player.x)
-        e.dx = Math.cos(a) * 70 * this.practice.tuning.knockback
-        e.dy = Math.sin(a) * 70 * this.practice.tuning.knockback
-      }
+      if (!e.hp) e.timer = 8
     }
   }
 
@@ -237,18 +278,22 @@ export class Adventure {
     aim: Point = directions[facing],
     residents: Occupant[] = [],
   ) {
-    this.invulnerable = Math.max(0, this.invulnerable - dt)
+    this.invulnerable = this.invulnerable <= dt + 1e-8 ? 0 : this.invulnerable - dt
     this.guarding = Math.max(0, this.guarding - dt)
     if (outdoorActivity(player)) {
       this.clear()
       this.swing = undefined
     } else this.advanceSword(dt * this.practice.tuning.sword, player, facing, aim)
+    let knockback: Point | undefined
+    const damage = (incoming: Point) => {
+      knockback ??= this.damage(player, incoming)
+    }
     this.practice.advance(
       dt,
       player,
       aim,
       !this.swing && !this.practice.held,
-      () => this.damage(player),
+      damage,
       () => this.block(player),
     )
     for (const p of this.patches) p.timer = Math.max(0, p.timer - dt)
@@ -271,50 +316,47 @@ export class Adventure {
       return p.age < 10
     })
     for (const e of this.enemies) {
+      if (!e.hp) e.timer -= dt
+      if (e.hurt > 0) {
+        const { x, y, slide } = e.recoil
+        const before = Math.min(e.hurt, slide)
+        e.hurt = e.hurt <= dt + 1e-8 ? 0 : e.hurt - dt
+        const moving = before - Math.min(e.hurt, slide)
+        if (moving && !moveEnemy(e, x * moving, y * moving, residents)) e.hurt = 0
+        if (!e.hp && !e.hurt) {
+          this.burst(e, 'star')
+          this.drops.push({ x: e.x, y: e.y, age: 0 })
+        }
+        continue
+      }
       if (!e.hp) {
-        e.timer -= dt
         if (e.timer <= 0 && distance(player, e.home) > 30) {
           e.hp = e.maxHp
           e.x = e.home.x
           e.y = e.home.y
-          e.hurt = 0
-          e.hop = 0
         }
         continue
       }
       e.phase += dt
-      e.hurt = Math.max(0, e.hurt - dt)
-      const r = distance(e, player)
-      // Wake up only at close range. All knockback and pursuit stay inside the sand ring.
-      if (!e.hurt) {
-        e.hop = Math.max(0, Math.sin(e.phase * 4))
-        const target =
-          r < (e.swift ? 54 : 19) && distance(e.home, player) < (e.swift ? 60 : 32) ? player : e.home
-        const a = Math.atan2(target.y - e.y, target.x - e.x)
-        const speed = distance(target, e) > 1 ? e.hop * (e.swift ? 50 : 22) : 0
-        e.dx = Math.cos(a) * speed
-        e.dy = Math.sin(a) * speed
-      }
-      const dest = { x: e.x + e.dx * dt, y: e.y + e.dy * dt }
-      if (
-        dest.x <= -41 &&
-        dest.x >= -133 &&
-        Math.abs(dest.y) < 38 &&
-        clear(dest) &&
-        !residents.some((other) => distance(other, dest) < 12)
-      ) {
-        e.x = dest.x
-        e.y = dest.y
-      }
-      if (!e.hurt && !this.invulnerable && !this.practice.dodging && distance(e, player) < 10) {
-        const a = Math.atan2(e.y - player.y, e.x - player.x)
-        const front = Math.cos(a - Math.atan2(aim.y, aim.x))
-        if (!this.swing && !this.practice.held && front >= 0.64) this.block(e)
-        else this.damage(player)
-        e.hurt = 0.19
-        e.dx = 88 * this.practice.tuning.knockback * Math.cos(a)
-        e.dy = 88 * this.practice.tuning.knockback * Math.sin(a)
+      e.hop = Math.max(0, Math.sin(e.phase * 4))
+      const target =
+        distance(e, player) < (e.swift ? 54 : 19) && distance(e.home, player) < (e.swift ? 60 : 32)
+          ? player
+          : e.home
+      const heading = Math.atan2(target.y - e.y, target.x - e.x)
+      const step = distance(target, e) > 1 ? e.hop * (e.swift ? 50 : 22) * dt : 0
+      moveEnemy(e, Math.cos(heading) * step, Math.sin(heading) * step, residents)
+      if (!this.invulnerable && !this.practice.dodging && distance(e, player) < 10) {
+        const away = distance(e, player)
+          ? { x: e.x - player.x, y: e.y - player.y }
+          : { x: -aim.x, y: -aim.y }
+        const front = Math.cos(Math.atan2(away.y, away.x) - Math.atan2(aim.y, aim.x))
+        if (!this.swing && !this.practice.held && front >= 0.64) {
+          this.block(e)
+          this.repel(e, away, 'block')
+        } else damage({ x: -away.x, y: -away.y })
       }
     }
+    return knockback
   }
 }

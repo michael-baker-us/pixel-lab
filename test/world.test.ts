@@ -436,3 +436,44 @@ test('all modes enter the pool, swim faster on run, and walk out again', () => {
     }
   }
 })
+
+test('recoil interrupts a step, holds a fixed speed for 16 ticks and resumes held movement in every mode', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    walker.reset()
+    walker.switchMode(mode, [])
+    walker.press('left', 'west')
+    walker.advance(5 / 60, false, [])
+    walker.knockback({ x: 20, y: 0 }, [])
+    assert.isUndefined(walker.destination)
+    const end = mode === 'grid' ? tile : 15
+    for (let tick = 1; tick <= 16; tick++) {
+      assert.equal(walker.action?.kind, 'recoil')
+      walker.advance(1 / 60, true, [])
+      assert.closeTo(walker.position.x, -5 + (tick * (end + 5)) / 16, 1e-6)
+      assert.equal(walker.facing, 'west')
+    }
+    assert.isUndefined(walker.action)
+    assert.deepEqual(walker.position, { x: end, y: 0 })
+    walker.advance(1 / 60, false, [])
+    assert.equal(walker.position.x, end - 1)
+  }
+})
+
+test('recoil stops at posts and solid props and resets cleanly in every mode', () => {
+  for (const mode of ['free', 'four', 'grid'] as const) {
+    for (const y of [0, 2]) {
+      walker.reset(at(0, y))
+      walker.switchMode(mode, [])
+      const props = y ? [] : [at(2, 0)]
+      walker.knockback(at(2, 0), props)
+      walker.advance(4 / 60, false, props)
+      assert.equal(walker.position.x, 8)
+      walker.advance(12 / 60, false, props)
+      assert.deepEqual(walker.position, { x: mode === 'grid' ? tile : 20, y: y * tile })
+      walker.knockback(at(-1, 0), props)
+      walker.reset()
+      walker.advance(0.25, false, [])
+      assert.deepEqual(walker.position, spawn)
+    }
+  }
+})

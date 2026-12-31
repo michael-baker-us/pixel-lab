@@ -2,6 +2,7 @@ import { Art } from './pixel.ts'
 import { C } from './palette.ts'
 import type { Adventure } from '../adventure.ts'
 import { eighth, swordPose, type Swing } from '../sword.ts'
+import type { Facing } from '../world.ts'
 import type { Pose } from '../residents.ts'
 
 export function grass(cut: boolean) {
@@ -222,12 +223,38 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25,
   if (s && action && !behind) slash(p, action, s, range)
 }
 
+// Boots skid, the guard drops, and the cloak flashes while control is locked.
+export function flinch(p: Art, facing: Facing, frame: number) {
+  const side = facing === 'east' || facing === 'west'
+  const back = facing === 'north'
+  const flash = frame % 6 < 3
+  const inks = flash ? { ...C, e: C.a, d: C.r, c: C.w } : C
+  p.oval(0, -1, 7, 2, C.d)
+  if (facing === 'west') p.ctx.scale(-1, 1)
+  for (const x of [-6, 2]) p.stamp(x, -5, ['.kkk.', 'khtbk', 'khbbk', 'kbbbk', '.kkk.'], C)
+  p.ctx.translate(side ? -1 : 0, frame < 6 ? 0 : 1)
+  if (back) shield(p, side, back, true, false)
+  p.stamp(-7, -12, [
+    '.kk..kkkk..kk.',
+    'kffkkeeeekkffk',
+    'ksskeceeeekssk',
+    '.kkkeeeeeddkk.',
+    '...khhyyhhk...',
+    '..kdeeyyeedk..',
+    '..kdeeeeeedk..',
+    '..kkkkkkkkkk..',
+  ], inks)
+  head(p, side, back, true)
+  p.stamp(-5, -11, ['kaaaaaaaak', '.kraayaark', '..krryrkk.'], C)
+  if (!back) shield(p, side, back, true, false)
+}
+
 export function wisp(p: Art, e: Adventure['enemies'][number]) {
   p.oval(0, -1, 7, 2, C.d)
   const rise = Math.round(e.hop * 5)
   p.ctx.translate(0, -rise)
   const c =
-    e.hurt > 0 && Math.floor(e.hurt * 30) % 2
+    e.hurt > 0 && !e.recoil.blocked && Math.round(e.hurt * 60) % 5 < 3
       ? { ...C, u: C.w, z: C.w, r: C.y }
       : { ...C, u: e.swift ? C.e : e.hp === 2 ? C.r : C.x, z: e.swift ? C.c : e.hp === 2 ? C.o : C.X }
   p.stamp(

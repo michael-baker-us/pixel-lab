@@ -275,7 +275,7 @@ export class Practice {
     player: Point,
     aim: Point,
     shield: boolean,
-    damage: () => void,
+    damage: (incoming: Point) => void,
     guard: () => void,
   ) {
     this.shards = this.shards.filter((p) => (p.life -= dt) > 0)
@@ -335,7 +335,7 @@ export class Practice {
             s.dy *= -1.6
             return true
           }
-          damage()
+          damage({ x: s.dx, y: s.dy })
           return false
         }
         return s.age < 2.5

@@ -67,9 +67,8 @@ for (const mobile of [false, true]) {
       await page.waitForTimeout(250)
       const key = zone === 1 ? 'ArrowLeft' : 'ArrowRight'
       await page.keyboard.down(key)
-      await page.waitForTimeout(350)
-      await page.keyboard.up(key)
       await page.waitForFunction(() => Number(document.getElementById('count')!.textContent) > 0)
+      await page.keyboard.up(key)
       if (mobile) await press('#reset')
       else await page.keyboard.press('r')
       await page.waitForFunction(() => document.getElementById('count')!.textContent === '00')
@@ -268,6 +267,22 @@ for (const mobile of [false, true]) {
     await replay.clock.runFor(500)
     await replay.keyboard.up('ArrowLeft')
     assert.match(await replay.locator('#tips').innerText(), /Monsters/)
+    // Three rear hits push the traveler over the range boundary. Finish the
+    // last recoil before bringing them back to the drill where they were hit.
+    await replay.keyboard.press('5')
+    await replay.keyboard.press('ArrowLeft')
+    await replay.clock.runFor(2100)
+    assert.equal(await replay.locator('#hearts').getAttribute('aria-label'), '2 of 3 hearts')
+    await replay.keyboard.press('m')
+    const afterHit = await replay.locator('#pin').evaluate((el) => parseFloat(el.style.left))
+    assert.equal(Math.round(((afterHit - 50) * halfWidth) / 50), stations[5].x - 1 - 20)
+    await replay.keyboard.press('Escape')
+    await replay.clock.runFor(3800)
+    assert.equal(await replay.locator('#hearts').getAttribute('aria-label'), '0 of 3 hearts')
+    assert.match(await replay.locator('#tips').innerText(), /Shield range/)
+    await replay.clock.runFor(500)
+    assert.equal(await replay.locator('#hearts').getAttribute('aria-label'), '3 of 3 hearts')
+    assert.match(await replay.locator('#tips').innerText(), /Shield range/)
     await replay.close()
     console.log(label, 'passed')
   } finally {

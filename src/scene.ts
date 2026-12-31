@@ -1,10 +1,10 @@
 import { swimRing } from './art/outdoors.ts'
 import { extras, prop } from './art/practice.ts'
-import { spawnPoints } from './adventure.ts'
-import type { Walker } from './movement.ts'
+import { protectionFrames, spawnPoints } from './adventure.ts'
+import { actionFrames, type Walker } from './movement.ts'
 import { C } from './art/palette.ts'
 import type { Pose } from './residents.ts'
-import { swimming, climbing, ranger, grass, effects, wisp } from './art/adventure.ts'
+import { swimming, climbing, flinch, ranger, grass, effects, wisp } from './art/adventure.ts'
 import type { Adventure } from './adventure.ts'
 import type Phaser from 'phaser'
 import { ground, ripple } from './art/ground.ts'
@@ -156,16 +156,25 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   }
 
   let lastFrame = -1
+  let drift = { x: 0, y: 0 }
+
   function render(player: Walker, traveler: Pose, t: number) {
     const pos = player.position,
       action = player.action
     const lab = adventure.practice
     const x = Math.round(pos.x),
       y = Math.round(pos.y)
+    // Let the traveler slide across the field, then ease the camera back to center.
+    const recoil = action?.kind === 'recoil'
+    if (recoil) drift = { x: pos.x - action.from.x, y: pos.y - action.from.y }
+    const impactFrame = protectionFrames - adventure.invulnerable * 60
+    const catchUp = Math.min(1, Math.max(0, (impactFrame - 10) / 18))
+    const lag = 1 - catchUp * catchUp * (3 - 2 * catchUp)
+    const cx = clamp(Math.round(pos.x - drift.x * lag), halfWidth - w / 2)
     // Leave room for the touch controls below the slalom on tall screens.
-    const cx = clamp(x, halfWidth - w / 2)
     const offset = h > w ? Math.round(h * 0.05) : -9
-    const cy = clamp(y + offset, halfHeight - h / 2)
+    const cy = clamp(Math.round(pos.y - drift.y * lag) + offset, halfHeight - h / 2)
+    if (!lag) drift.x = drift.y = 0
     camera.setScroll(cx - w / 2, cy - h / 2)
     const swing = adventure.swing
     const surface = outdoorActivity(pos) ?? terrain(pos)
@@ -187,19 +196,21 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     if (key !== lastPose) {
       art.ctx.clearRect(-48, -60, 96, 96)
       art.ctx.save()
-      if (action) {
+      if (action && !recoil) {
         art.oval(0, 0, 7, 2, C.d)
-        if (action.kind === 'jump')
-          art.ctx.translate(0, -Math.round(14 * Math.sin((action.frame * Math.PI) / 23)))
-        else {
+        const progress = action.frame / actionFrames[action.kind]
+        if (action.kind === 'jump') {
+          art.ctx.translate(0, -Math.round(14 * Math.sin(progress * Math.PI)))
+        } else {
           const sign = player.aim.x < 0 ? -1 : 1
           art.ctx.translate(0, -10)
-          art.ctx.rotate((sign * Math.round((action.frame * 8) / 15) * Math.PI) / 4)
+          art.ctx.rotate((sign * Math.round(progress * 8) * Math.PI) / 4)
           art.ctx.scale(0.8, 0.76)
           art.ctx.translate(0, 11)
         }
       }
-      if (surface === 'climb') climbing(art, traveler)
+      if (recoil) flinch(art, traveler.facing, action.frame)
+      else if (surface === 'climb') climbing(art, traveler)
       else if (surface === 'swim') swimming(art, traveler, t)
       else ranger(art, traveler, swing, adventure.guarding > 0, lab.tuning.reach, !action)
       if (!action && surface === 'water') {
@@ -223,7 +234,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       lastPose = key
     }
     sprite.setPosition(x, y - 12).setDepth(y + 0.5)
-    sprite.setVisible(!adventure.invulnerable || Math.floor(adventure.invulnerable * 14) % 3 !== 1)
+    sprite.setVisible(recoil || !adventure.invulnerable || Math.floor(impactFrame) % 6 < 4)
     tufts.forEach((image, i) => {
       const key = blades[adventure.patches[i].timer > 0 ? 1 : 0]
       if (image.texture.key !== key) image.setTexture(key)
@@ -250,8 +261,8 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     })
     monsters.forEach(({ art, image }, i) => {
       const e = adventure.enemies[i]
-      image.setVisible(Boolean(e?.hp))
-      if (!e?.hp) return
+      image.setVisible(Boolean(e?.hp || e?.hurt))
+      if (!image.visible) return
       image.setPosition(Math.round(e.x), Math.round(e.y) - 10).setDepth(e.y)
       art.ctx.clearRect(-12, -22, 24, 24)
       art.ctx.save()
