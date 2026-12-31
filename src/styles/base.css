@@ -1,0 +1,108 @@
+@import '@fontsource/jersey-10/latin.css';
+:root {
+  --ink: #282735;
+  --paper: #fff1c9;
+  font:
+    24px/1 'Jersey 10',
+    monospace;
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #40794b;
+  overscroll-behavior: none;
+}
+canvas {
+  image-rendering: pixelated;
+  display: block;
+}
+#game {
+  position: fixed;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+header,
+nav,
+.panel:not(dialog),
+label {
+  display: flex;
+  align-items: center;
+}
+header {
+  position: fixed;
+  top: max(env(safe-area-inset-top), 24px);
+  left: 26px;
+  right: 26px;
+  gap: 12px;
+  pointer-events: none;
+}
+nav {
+  margin-left: auto;
+  gap: 12px;
+  pointer-events: auto;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+}
+.panel {
+  position: relative;
+  box-sizing: border-box;
+  background: var(--paper);
+  color: var(--ink);
+  border: none;
+  box-shadow:
+    0 -3px var(--ink),
+    0 3px var(--ink),
+    3px 0 var(--ink),
+    -3px 0 var(--ink);
+}
+nav button {
+  height: 45px;
+}
+nav button {
+  width: 45px;
+  justify-content: center;
+}
+nav canvas {
+  width: 24px;
+}
+button:hover {
+  filter: brightness(1.09);
+}
+button:active {
+  transform: translateY(2px);
+}
+button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 6px;
+}
+kbd {
+  font:
+    21px/22px 'Jersey 10',
+    monospace;
+  text-align: center;
+  min-width: 13px;
+  padding: 1px 5px;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+body.mono {
+  --paper: #d5df88;
+  --ink: #172e2c;
+  --pad: #46613b;
+  --button: #46613b;
+}
+
+[hidden] {
+  display: none !important;
+}

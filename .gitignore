@@ -4,4 +4,4 @@ dist/
 test-results/
 
 .vitest-attachments/
-test/__screenshots__/
+test/**/__screenshots__/

@@ -1,0 +1,78 @@
+dialog {
+  width: min(610px, 87vw);
+  max-height: 87dvh;
+  padding: 24px 28px;
+  text-align: center;
+  overflow: visible;
+}
+dialog[open] {
+  display: grid;
+}
+dialog section {
+  overflow: auto;
+  max-height: calc(87dvh - 48px);
+  min-height: 0;
+}
+dialog:has(#guide[hidden]) {
+  width: min(406px, 88vw);
+}
+dialog::backdrop {
+  background: #142e2a8f;
+}
+.close {
+  position: absolute;
+  right: 10px;
+  top: 6px;
+  background: none;
+  font-size: 36px;
+}
+h1 {
+  margin: 0 0 16px;
+  font-size: 38px;
+  font-weight: 400;
+}
+p {
+  margin: 16px 0 0;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+label {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 2px solid var(--ink);
+}
+select,
+#home {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 5px 10px;
+  border: 2px solid var(--ink);
+}
+#home {
+  margin-top: 18px;
+}
+input {
+  height: 22px;
+  width: 22px;
+  accent-color: #458446;
+  cursor: pointer;
+}
+
+@media (max-width: 360px) {
+  dialog {
+    padding: 18px 14px;
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  #menu {
+    padding: 18px 12px;
+    width: min(94vw, 470px);
+  }
+  #menu h1 {
+    font-size: 30px;
+    margin-bottom: 12px;
+  }
+}

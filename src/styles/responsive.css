@@ -1,0 +1,214 @@
+@media (max-width: 760px), (max-height: 500px), (pointer: coarse) {
+  nav kbd {
+    display: none;
+  }
+}
+@media (max-width: 620px), (max-height: 500px) {
+  #help {
+    height: 39px;
+    width: 34px;
+  }
+  header,
+  nav {
+    gap: 10px;
+  }
+  #map,
+  #labToggle,
+  #reset {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  #map canvas {
+    width: 20px;
+  }
+}
+@media (max-width: 510px) {
+  header {
+    left: 10px;
+    right: 10px;
+  }
+  header,
+  nav {
+    gap: 9px;
+  }
+  #labToggle,
+  #reset,
+  #map {
+    font-size: 21px;
+    padding: 0 6px;
+  }
+  .stats {
+    padding: 0 7px;
+    gap: 2px;
+  }
+  #hearts canvas {
+    width: 60px;
+  }
+  #gem {
+    margin-left: 2px;
+  }
+  #gem canvas {
+    width: 20px;
+  }
+  #map kbd {
+    display: none;
+  }
+}
+@media (max-width: 425px) {
+  #mapIcon {
+    display: none;
+  }
+}
+@media (max-width: 390px) {
+  #reset {
+    font-size: 0;
+    gap: 0;
+    min-width: 33px;
+  }
+  #reset::after {
+    content: '↻';
+    font: 23px/1 sans-serif;
+  }
+  #labToggle,
+  #map {
+    padding: 0 5px;
+  }
+  #hearts canvas {
+    width: 54px;
+  }
+  .stats {
+    font-size: 21px;
+    padding: 0 4px;
+  }
+  #help {
+    width: 29px;
+  }
+}
+@media (max-width: 360px) {
+  #roll {
+    right: 14px;
+  }
+  #runKey {
+    right: 85px;
+  }
+  #strike {
+    right: 14px;
+  }
+  #pad {
+    left: 10px;
+    width: 115px;
+    height: 115px;
+  }
+}
+@media (pointer: coarse) {
+  #drill {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(166px + env(safe-area-inset-bottom));
+    font-size: 19px;
+    gap: 7px;
+    padding: 7px 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #readout {
+    width: 100%;
+  }
+  #drill kbd {
+    display: none;
+  }
+  #drill button {
+    min-width: 105px;
+    padding: 7px;
+    font-size: 22px;
+  }
+  #labToggle kbd,
+  #reset kbd {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (min-width: 690px) {
+  #drill {
+    bottom: 15px;
+    max-width: 45vw;
+  }
+  #modeName {
+    top: 75px;
+  }
+}
+
+@media (max-width: 740px) and (pointer: fine) {
+  #drill {
+    flex-wrap: wrap;
+    justify-content: center;
+    font-size: 19px;
+  }
+}
+@media (max-height: 610px) and (pointer: coarse) and (orientation: portrait) {
+  #drill {
+    bottom: 162px;
+    font-size: 17px;
+  }
+  #drill button {
+    font-size: 19px;
+    padding: 5px;
+  }
+}
+
+@media (max-width: 350px) {
+  header {
+    left: 6px;
+    right: 6px;
+  }
+  nav,
+  header {
+    gap: 7px;
+  }
+  #map,
+  #labToggle {
+    padding: 0 4px;
+    font-size: 19px;
+  }
+  #settings {
+    width: 30px;
+    padding: 0;
+  }
+  #gem canvas {
+    width: 14px;
+  }
+  #hearts canvas {
+    width: 47px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #drill {
+    bottom: 12px;
+    max-width: 46vw;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 690px) {
+  #drill {
+    left: 48%;
+    gap: 4px;
+    padding: 5px;
+    font-size: 17px;
+  }
+  #drill button {
+    min-width: 90px;
+    font-size: 19px;
+    padding: 6px;
+  }
+  #pad {
+    width: 115px;
+    height: 115px;
+    bottom: 12px;
+  }
+  #tips {
+    top: 66px;
+    padding: 6px 9px;
+    gap: 3px;
+  }
+  #tips div {
+    gap: 6px;
+  }
+}

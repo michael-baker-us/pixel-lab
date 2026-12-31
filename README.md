@@ -31,7 +31,9 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | K | Riding | Press E or tap Mount beside the horse. Follow the track and collect five gold horseshoes in any order. Tap Shift or B to gallop. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Center. |
 
-**[Riding](docs/riding.png).** Walk north from the west side of Interactions to reach the paddock. Each tap of Shift or B spends one of three gold spurs. Tap again when the strip flashes green to extend the gallop. Trot or stop to recover one spur every 0.7 seconds. In Free walk, release the directions during a gallop to follow the oval. Steer with the movement keys or D-pad to take over. Press C or tap Brake to end a burst early. Press E or tap Dismount to leave the horse where you stop. Walk back to it to remount. The south gate is for walkers. Press R to reset the horse and all five pickups.
+**[Riding](docs/riding.png).** Walk north from the west side of Interactions to reach the paddock. The oval surrounds a 30-tile grass straight with white marks every ten tiles. Start at either end to test three chained gallops.
+
+Each tap of Shift or B spends one of three gold spurs. Tap again when the strip flashes green to extend the gallop. Trot or stop to recover one spur every 0.7 seconds. In Free walk, release the directions during a gallop to follow the oval. Steer with the movement keys or D-pad to take over. Press C or tap Brake to end a burst early. Press E or tap Dismount to leave the horse where you stop. Walk back to it to remount. The south gate is for walkers. Press R to reset the horse and all five pickups.
 
 **[Ember Wisp fight](docs/ember.png).** Start with three hearts in the court north of Terrain. Sidestep the rush lane, keep moving during the hunt and get out of the flare circle. Press C to roll. Attack when stars appear over the wisp. A slash deals 1 HP and a charged spin deals 2. The wisp has 10 HP and speeds up at half health. Defeat it here to win outright.
 
@@ -120,15 +122,22 @@ The prototype follows the [Phaser Vite TypeScript template](https://github.com/p
 
 Use Node.js 22.13 or newer. Run `npm ci` to install the locked dependencies and `npm run dev` to start Vite. Run `npm run build` for type checking and the single-file build.
 
-- `src/practice.ts` manages props, projectiles, interaction prompts and counters. `src/lab.ts` connects the tuning panel to the simulation.
-- `src/adventure.ts` controls attacks, shield blocks, pickups and respawns. `src/sword.ts` shares the blade angles and timing between drawing and hit detection. `src/art/adventure.ts` draws the traveler, wisps, sword, grass and particles. `src/sounds.ts` generates short action effects locally after a player gesture.
-- `src/laststand.ts` handles the Ember Wisp challenge and turn rules. `src/duel.ts` manages the duel controls and `src/art/laststand.ts` draws the court and battle scene.
-- `src/glider.ts` handles lift, steering and descent. `src/movement.ts` runs the three movement modes at 60 ticks per second. Four-way reads the newest held direction every tick. Four-way and Free walk check a small rectangle around the boots against scenery. Grid walk checks a whole tile before stepping.
-- `src/world.ts` defines stations, monster nests, grass beds and collision cells. Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south.
-- `src/art/ground.ts` draws the field and reads the same rock positions used for collisions. Seeded variation keeps the scenery stable across reloads.
-- `src/residents.ts` provides the traveler’s pose and animation timing. The guide in the interaction yard uses the same pose system.
-- `src/scene.ts` caches textures and sorts sprites by their feet. It builds the map from the same static scenery and uses a Phaser camera to follow the traveler.
-- `src/main.ts` handles keyboard and pointer input, movement timing and the map and settings panels.
+### Where to make changes
+
+`src/main.ts` starts Phaser, connects the game systems and advances the simulation. Follow a key press from `src/ui/controls.ts` through `src/movement/walker.ts` to `src/render/traveler.ts`.
+
+| Directory | Responsibilities |
+| --- | --- |
+| `src/world/` | Stations, terrain and collision cells in `map.ts`, props and projectiles in `props.ts` and `practice.ts`, and character poses in `residents.ts`. |
+| `src/movement/` | Input priority in `steering.ts`, Grid Engine and Arcade Physics in `collision.ts`, and separate modules for actions, climbing, gliding, riding and stamina. |
+| `src/combat/` | Attacks, shields, enemies, pickups, respawns and Last Stand. The renderer and hit detection share blade timing through `sword.ts`. |
+| `src/ui/` | Keyboard and touch controls, area menu, settings, HUD, control tips, Lab and duel interface. |
+| `src/styles/` | Component styles and responsive rules. Import stylesheets through `index.css` in cascade order. |
+| `src/render/` | Phaser scene, texture caching, camera, map atlas and traveler rendering. |
+| `src/art/` | Pixel drawing tools and palette, with subdirectories for `areas/`, `scenery/` and `traveler/`. |
+| `src/audio/` | Local sound effects enabled by the first player gesture. |
+
+Each tile spans 16 source pixels. The compass sits at (0, 0), with positive Y pointing south. Put shared positions in `src/world/map.ts` so drawing and collision checks use the same coordinates.
 
 ### Rendering choices
 
@@ -138,7 +147,8 @@ Phaser uses the Canvas renderer in pixel-art mode. Characters and props reuse te
 
 Install test browsers once with `npx playwright install chromium webkit`. Set `CHROME_CHANNEL=chrome` to use installed Chrome explicitly.
 
-- `npm test` runs Vitest in Node and headless Chromium, including the Phaser scene, controls, gameplay, art and audio.
+- `npm test` runs `test/unit/` in Node and `test/browser/` in headless Chromium. The browser suites share Phaser fixtures in `test/support/`.
+- `npm test -- test/browser/movement/riding.test.ts` runs a single suite. Use `npm test -- riding` to check both the movement and interface suites for riding.
 - `npm run coverage` enforces 100% statements, branches, functions and lines per TypeScript file under `src/`. Open `test-results/coverage/index.html` for details.
 - `npm run verify` builds, checks coverage and runs `npm run smoke` offline in desktop Chromium and mobile-sized WebKit. Inspect screenshots in `test-results/`.
 - `npm run bench` measures frame callbacks in the latest build. Compare two builds with `npm run bench -- path/to/before.html dist/index.html`. See the [review and benchmark results](docs/review.md).

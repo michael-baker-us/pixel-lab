@@ -1,0 +1,70 @@
+#labToggle[aria-expanded='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+#lab {
+  position: fixed;
+  z-index: 5;
+  top: 86px;
+  right: 24px;
+  width: min(310px, 90vw);
+  padding: 18px;
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+}
+#lab:not([hidden]) {
+  display: block;
+}
+#lab h1 {
+  font-size: 32px;
+  margin-bottom: 6px;
+}
+#lab h2 {
+  font-size: 26px;
+  margin: 16px 0 0;
+  font-weight: 400;
+}
+#lab label {
+  padding: 6px 0;
+  border-bottom: 1px solid #ae9664;
+}
+#lab input {
+  margin: 0;
+  cursor: pointer;
+}
+#sliders label {
+  flex-wrap: wrap;
+}
+#sliders input {
+  width: 100%;
+  height: 19px;
+}
+#lab select {
+  font-size: 21px;
+}
+#lab button:not(#closeLab) {
+  padding: 6px 10px;
+  color: var(--paper);
+  background: var(--ink);
+  width: 100%;
+  margin-top: 10px;
+}
+#lab #spawn {
+  background: #27785b;
+  color: #fff1c9;
+}
+#closeLab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  font-size: 32px;
+  background: none;
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  #lab {
+    top: 14px;
+    right: 14px;
+    max-height: calc(100dvh - 28px);
+  }
+}

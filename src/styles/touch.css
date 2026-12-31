@@ -1,0 +1,135 @@
+#touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  #touch {
+    display: block;
+  }
+  #pad,
+  #runKey {
+    position: fixed;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    touch-action: none;
+    color: var(--paper);
+    text-shadow: 0 2px 0 #192c44;
+  }
+  #pad {
+    width: 135px;
+    height: 135px;
+    left: max(16px, env(safe-area-inset-left));
+  }
+  #pad::before,
+  #pad::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(
+      33% 0,
+      67% 0,
+      67% 33%,
+      100% 33%,
+      100% 67%,
+      67% 67%,
+      67% 100%,
+      33% 100%,
+      33% 67%,
+      0 67%,
+      0 33%,
+      33% 33%
+    );
+    background: var(--ink);
+  }
+  #pad::after {
+    inset: 5px;
+    background: var(--pad, #42566a);
+    z-index: 1;
+  }
+  #pad span {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 33.333%;
+    height: 33.333%;
+    font-size: 18px;
+    z-index: 2;
+  }
+  [data-dir='north'] {
+    left: 33.33%;
+    top: 0;
+  }
+  [data-dir='south'] {
+    left: 33.33%;
+    bottom: 0;
+  }
+  [data-dir='west'] {
+    left: 0;
+    top: 33.33%;
+  }
+  [data-dir='east'] {
+    right: 0;
+    top: 33.33%;
+  }
+  #pad[data-facing='north'] [data-dir='north'],
+  #pad[data-facing='south'] [data-dir='south'],
+  #pad[data-facing='west'] [data-dir='west'],
+  #pad[data-facing='east'] [data-dir='east'] {
+    color: #ffdf85;
+    background: #162e4266;
+  }
+  #runKey {
+    width: 58px;
+    height: 58px;
+    font-size: 42px;
+    right: max(106px, env(safe-area-inset-right));
+    margin-bottom: 5px;
+    border-radius: 50%;
+    border: 4px solid var(--ink);
+    background: var(--pad, #435171);
+  }
+  #runKey.down {
+    background: var(--ink);
+    transform: translateY(4px);
+    box-shadow: none;
+  }
+}
+
+#strike {
+  position: fixed;
+  bottom: max(73px, env(safe-area-inset-bottom));
+  right: max(20px, env(safe-area-inset-right));
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  width: 80px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  background: var(--button, #bb4240);
+  touch-action: none;
+}
+#strike canvas {
+  width: 44px;
+}
+#strike.down {
+  transform: translateY(3px);
+  background: var(--button, #dd8533);
+}
+
+#roll {
+  position: fixed;
+  right: 23px;
+  bottom: 16px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  width: 58px;
+  height: 54px;
+  color: var(--paper);
+  background: var(--pad, #27785b);
+  touch-action: none;
+}
+
+#use:disabled,
+#strike:disabled,
+#roll:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

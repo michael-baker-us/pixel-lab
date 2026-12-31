@@ -1,5 +1,6 @@
 import { Art } from './pixel.ts'
 import { C } from './palette.ts'
+
 export function icons() {
   const shapes = {
     gem: [

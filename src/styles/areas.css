@@ -1,0 +1,238 @@
+.chart {
+  position: relative;
+  border: 3px solid var(--ink);
+  width: calc(100% - 6px);
+  margin: auto;
+}
+.chart canvas {
+  width: 100%;
+}
+
+.chart button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 2px solid var(--paper);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.chart button:hover {
+  background: #27785b;
+}
+
+#pin {
+  position: absolute;
+  background: #eb422a;
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  width: 9px;
+  height: 9px;
+
+  transform: translate(-50%, -23px);
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 4px var(--ink);
+}
+#pin::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  border: 5px solid transparent;
+  border-top: 8px solid var(--ink);
+}
+
+#destinations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 14px auto 0;
+}
+#destinations button {
+  padding: 6px 10px;
+  color: var(--paper);
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+#destinations button:hover,
+#destinations button[aria-current='location'] {
+  background: #27785b;
+  color: #fff1c9;
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  #destinations button {
+    font-size: 20px;
+    gap: 5px;
+    padding: 6px;
+  }
+}
+
+@media (max-width: 345px) {
+  .chart button {
+    width: 24px;
+    height: 24px;
+    font-size: 20px;
+  }
+  #destinations button {
+    font-size: 18px;
+    padding: 4px;
+  }
+}
+
+/* Anchor the area picker to the right edge. Settings keep the centered layout. */
+#menu:has(#guide:not([hidden])) {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  padding: 20px;
+  width: min(426px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  text-align: left;
+}
+#guide {
+  max-height: calc(100dvh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  scrollbar-width: thin;
+}
+.areaHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 44px 12px 0;
+}
+#hub {
+  font-size: 21px;
+  padding: 5px 9px;
+  white-space: nowrap;
+  color: var(--paper);
+  background: var(--ink);
+}
+#hub[aria-current='location'], #hub:hover {
+  background: #27785b;
+  color: #fff1c9;
+}
+#guide h1 {
+  font-size: 33px;
+  margin: 0;
+}
+#guide .chart {
+  width: min(100% - 6px, max(198px, (100dvh - 542px) * 0.46));
+}
+#destinations button {
+  min-height: 42px;
+  line-height: 1;
+}
+#menu:has(#guide:not([hidden]))::backdrop {
+  background: #142e2a4f;
+}
+#menu:has(#guide:not([hidden])) .close {
+  top: 12px;
+  right: 16px;
+  padding: 0;
+  width: 36px;
+}
+#menu:has(#guide:not([hidden])) .close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+@media (max-width: 430px) {
+  #menu:has(#guide:not([hidden])) {
+    padding: 14px;
+  }
+  #guide h1 {
+    font-size: clamp(22px, 7vw, 28px);
+  }
+  #hub {
+    font-size: 19px;
+    padding: 4px;
+  }
+  #menu:has(#guide:not([hidden])) .close {
+    top: 8px;
+    right: 10px;
+  }
+}
+@media (max-height: 670px) and (min-width: 600px) {
+  #menu:has(#guide:not([hidden])) {
+    width: 368px;
+  }
+  #guide h1 {
+    font-size: 28px;
+  }
+  #destinations button {
+    min-height: 34px;
+    font-size: 20px;
+  }
+  #guide .chart {
+    width: min(100% - 6px, max(240px, calc(140dvh - 580px)));
+  }
+}
+@media (max-height: 510px) {
+  #guide .chart {
+    width: calc(100% - 6px);
+    margin: 12px auto 0;
+  }
+  #guide {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #guide[hidden] {
+    display: none;
+  }
+  #guide > * {
+    flex-shrink: 0;
+  }
+  #guide .chart {
+    order: 1;
+  }
+  #destinations {
+    margin: 4px 0 0;
+    gap: 5px;
+  }
+  #destinations button {
+    min-height: 32px;
+    padding: 4px 7px;
+    font-size: 20px;
+  }
+  #guide h1 {
+    font-size: 27px;
+    margin-bottom: 6px;
+  }
+  #menu:has(#guide:not([hidden])) {
+    padding: 12px 16px;
+  }
+  #menu:has(#guide:not([hidden])) .close {
+    top: 6px;
+  }
+  #guide {
+    max-height: calc(100dvh - 58px);
+  }
+}
+/* Keep the taller atlas and the last row of destinations together on laptops and phones. */
+@media (min-height: 511px) and (max-height: 980px) {
+  #guide .chart {
+    width: min(100% - 6px, max(180px, (100dvh - 462px) * 0.46));
+  }
+  .chart button {
+    width: 25px;
+    height: 25px;
+    font-size: 20px;
+  }
+  #destinations {
+    gap: 4px;
+    margin-top: 10px;
+  }
+  #destinations button {
+    min-height: 36px;
+    padding: 4px 7px;
+  }
+}

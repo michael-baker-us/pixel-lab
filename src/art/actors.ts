@@ -1,6 +1,6 @@
-import { Art } from './pixel.ts'
+import type { Art } from './pixel.ts'
 import { C } from './palette.ts'
-import type { Pose } from '../residents.ts'
+import type { Pose } from '../world/residents.ts'
 
 // The three facing cels share foot and sleeve poses. West mirrors the east cel.
 const front = [

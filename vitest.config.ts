@@ -18,14 +18,13 @@ export default defineConfig({
       {
         test: {
           name: 'node',
-          include: ['test/*.test.ts'],
-          exclude: ['test/*.browser.test.ts', 'test/world.test.ts'],
+          include: ['test/unit/**/*.test.ts'],
         },
       },
       {
         test: {
           name: 'game',
-          include: ['test/world.test.ts', 'test/*.browser.test.ts'],
+          include: ['test/browser/**/*.test.ts'],
           browser: {
             provider: playwright({ launchOptions: { channel } }),
             enabled: true,

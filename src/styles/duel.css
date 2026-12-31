@@ -1,0 +1,351 @@
+/* Last Stand keeps the field frozen behind the turn display. */
+#duel {
+  --gold: #ffcf63;
+  --health: #ec6345;
+  --safe: #9fe6aa;
+  --danger: #ff997a;
+
+  --edge: clamp(9px, 2vw, 20px);
+  width: min(860px, 94vw, 145dvh);
+  max-width: none;
+  max-height: 96dvh;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: auto;
+  border: 5px solid var(--ink);
+  outline: 3px solid var(--paper);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: clamp(20px, 3.3vw, 30px);
+  line-height: 1;
+}
+#duel::backdrop {
+  background: #131325dd;
+}
+.mono #duel {
+  --gold: #a6d768;
+  --health: #46613b;
+  --safe: var(--gold);
+  --danger: var(--paper);
+}
+#duel[open] {
+  grid-template-columns: 1fr;
+  animation: enterDuel 220ms steps(6);
+}
+@keyframes enterDuel {
+  from { opacity: 0; transform: scale(0.94) }
+}
+.duelTop,
+.gauges .panel > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.duelTop {
+  padding: 8px var(--edge) 12px;
+}
+#duel strong {
+  color: var(--gold);
+  font-weight: 400;
+  font-size: 1.2em;
+}
+#turn {
+  margin-left: auto;
+}
+#retreat {
+  font-size: 0.78em;
+  padding: 4px 9px;
+  margin-left: 6px;
+  color: var(--paper);
+  background: transparent;
+  border: 2px solid;
+}
+#battlefield,
+.gauges {
+  grid-area: 2 / 1;
+  height: clamp(170px, min(40vw, 46dvh), 365px);
+  position: relative;
+  overflow: hidden;
+}
+#battlefield canvas {
+  width: 100%;
+  height: 100%;
+}
+#impact, #response {
+  position: absolute;
+  color: var(--paper);
+  text-shadow: 2px 2px var(--ink), -2px -2px var(--ink), -2px 2px var(--ink), 2px -2px var(--ink);
+  font-size: 1.4em;
+  opacity: 0;
+}
+#impact { left: 69%; top: 20% }
+#response { left: 18%; top: 58%; color: var(--gold) }
+#foe, #fighter {
+  position: absolute;
+  transform-origin: bottom;
+}
+#foe {
+  height: 49%;
+  aspect-ratio: 1;
+  bottom: 44%;
+  left: 74%;
+  transform: translateX(-50%);
+}
+#foe canvas {
+  animation: hoverWisp 1.6s steps(8) infinite alternate;
+}
+@keyframes hoverWisp {
+  to { transform: translateY(-6%) }
+}
+#fighter {
+  height: 57%;
+  aspect-ratio: 34/30;
+  bottom: 4%;
+  left: 25%;
+  transform: translateX(-38%);
+}
+#fighter canvas {
+  transform-origin: bottom;
+  animation: breathe 1s steps(3) infinite alternate;
+}
+@keyframes breathe {
+  to { transform: scaleY(0.96) }
+}
+#duel[data-result=won] #foe,
+#duel[data-result=broken] #fighter,
+#duel[data-result=timeout] #fighter {
+  opacity: 0;
+  transition: opacity 0.55s steps(5);
+}
+.gauges .panel {
+  --fill: var(--health);
+  position: absolute;
+  display: block;
+  width: 38%;
+  padding: 0.32em 0.44em;
+  font-size: 0.95em;
+}
+#foeBar {
+  left: 4%;
+  top: 10%;
+}
+#resolveBar {
+  --max: 3;
+  --fill: var(--health);
+  right: 4%;
+  bottom: 8%;
+}
+.meter {
+  margin-top: 5px;
+  border: 3px solid var(--ink);
+  height: 0.36em;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--max) - 2px), var(--ink) 0 calc(100% / var(--max))),
+    linear-gradient(90deg, var(--fill) calc(100% * var(--points) / var(--max)), #0002 0);
+}
+.duelLog {
+  padding: 0.54em var(--edge);
+  text-align: left;
+}
+.duelHeading, #forecast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#forecast {
+  font-size: 0.82em;
+  gap: 0.45em;
+}
+#forecast b {
+  font-weight: 400;
+  background: #ffffff20;
+  padding: 0.05em 0.3em;
+  margin-left: 0.1em;
+}
+#duel:has(#forecast:not([hidden])[data-outcome=fatal]) {
+  --cue: var(--danger);
+}
+#duel:has(#forecast:not([hidden]):is([data-outcome=free], [data-outcome=double])) {
+  --cue: var(--safe);
+}
+#duel #intent { color: var(--cue, var(--gold)) }
+#report {
+  margin-top: 4px;
+  font-size: 0.9em;
+}
+#choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--edge);
+  padding: 6px var(--edge) var(--edge);
+}
+#choices button, #powerRoll button, #finishDuel {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.35em 4px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+:is(#choices, #powerRoll) button:focus, :is(#choices, #powerRoll) button:enabled:hover, #finishDuel {
+  background: var(--gold);
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+#duel[data-busy] #choices, #duel[data-busy] #finishDuel {
+  opacity: 0.75;
+  pointer-events: none;
+}
+:is(#choices, #powerRoll) button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+:is(#choices, #powerRoll) kbd {
+  margin-right: 0.4em;
+  vertical-align: 0.08em;
+}
+#choices small {
+  display: block;
+  font-size: 0.78em;
+  margin-top: 0.25em;
+}
+#finishDuel {
+  margin: 6px var(--edge) var(--edge);
+}
+@media (pointer: coarse), (max-width: 600px) {
+  :is(#choices, #powerRoll) kbd { display: none }
+}
+@media (max-width: 600px) {
+  #duel { font-size: clamp(20px, 6vw, 26px) }
+  #battlefield, .gauges { height: min(68vw, 36dvh) }
+  #foe { height: 43%; bottom: 42% }
+  #fighter { height: 43% }
+  .gauges .panel { width: 46%; font-size: 0.83em }
+  .gauges .panel > div:first-child { flex-wrap: wrap; gap: 0 5px }
+  .duelLog { min-height: 3.3em }
+  #choices { grid-template-columns: 1fr; gap: 11px; padding-bottom: 15px }
+  #choices button { display: flex; align-items: center; justify-content: space-between; padding: 10px }
+  #choices small { margin: 0 }
+}
+@media (max-height: 540px) {
+  #duel { font-size: 19px; --edge: 10px; width: min(94vw, 170dvh) }
+  .duelTop, .duelLog { padding: 3px 9px 5px }
+  #battlefield, .gauges { height: min(45dvh, 42vw) }
+  #choices { grid-template-columns: repeat(3, 1fr) }
+  #choices button { display: block; padding: 4px }
+  .duelLog { min-height: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  #duel[open], #foe canvas, #fighter canvas { animation: none }
+}
+
+#timing {
+  margin: 6px var(--edge) var(--edge);
+  padding: 10px;
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--gold);
+  touch-action: manipulation;
+}
+#track {
+  display: block;
+  height: 20px;
+  margin: 4px 8px 10px;
+  position: relative;
+  background: #ffffff36;
+}
+#zone, #zone span, #needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--gold);
+  transform: translateX(-50%);
+}
+#zone span {
+  left: 50%;
+  background: var(--paper);
+}
+#needle {
+  top: -5px;
+  bottom: -5px;
+  background: white;
+  width: 5px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#timing:focus { outline: none }
+#choices #strikeMove:is(:focus, :hover) { background: var(--cue, var(--gold)) }
+@media (max-width: 600px) and (min-height: 541px), (max-width: 450px) {
+  .duelHeading { flex-direction: column-reverse; align-items: flex-start; gap: 0.4em }
+  #forecast { font-size: 0.9em }
+}
+@media (max-width: 600px) and (min-height: 541px) {
+  #timing { min-height: 6.7em }
+}
+@media (max-height: 540px) {
+  #timing { padding: 4px }
+  #track { height: 13px; margin-bottom: 6px }
+}
+
+#powerRoll {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.48em 1em;
+  padding: 0 var(--edge) var(--edge);
+}
+#odds {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: 0.8em;
+  border-block: 2px solid #ffffff42;
+  padding-block: 0.32em;
+}
+#odds span + span {
+  border-left: 2px solid #ffffff42;
+}
+#die canvas {
+  width: 2.1em;
+}
+@media (max-width: 600px) {
+  #powerRoll { gap: 0.8em }
+  #odds { font-size: 0.73em; grid-template-columns: 1fr 1fr 0.85fr }
+  #powerRoll button { min-height: 46px }
+}
+@media (max-height: 540px) {
+  #powerRoll { gap: 5px 15px }
+  #duel:has(#powerRoll:not([hidden])) :is(#battlefield, .gauges) { height: min(41dvh, 42vw) }
+  #powerRoll button { min-height: 32px }
+  #die canvas { width: 1.6em }
+}
+
+#islands {
+  grid-area: 2 / 1;
+  cursor: pointer;
+  position: relative;
+  touch-action: manipulation;
+}
+#islands canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+#duel:has(#islands:not([hidden])) :is(#battlefield, .gauges) {
+  visibility: hidden;
+}
+#lanes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding-bottom: var(--edge);
+}
+#lanes button {
+  padding: 0.3em 0;
+  background: var(--danger);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+#lanes [data-safe] { background: var(--safe) }
+#lanes button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 6px var(--paper) }
+#lanes button:focus { outline: none }
+#lanes span { display: block; font-size: 0.9em }
