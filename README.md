@@ -6,9 +6,7 @@
 
 <a href="https://michael-baker-us.github.io/pixel-lab/"><img src="docs/tour.gif" width="754" alt="Play Pixel Lab. The tour groups 17 areas by stamina, movement on foot, exploration, swordplay and combat. It ends with a Last Stand duel against the Ember Wisp."></a>
 
-<p align="center">
-  <a href="docs/overworld.png"><img src="docs/overworld.png" width="368" alt="Pixel Lab overworld map showing the 17 connected practice areas from the riding track in the north to the lake in the south."></a>
-</p>
+<a href="docs/overworld.png"><img src="docs/overworld-preview.png" width="754" alt="Open the full overworld map. The preview shows the northern riding track, central practice areas and southern glider field and lake side by side."></a>
 
 ## Try it
 
