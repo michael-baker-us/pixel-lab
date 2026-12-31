@@ -1,11 +1,11 @@
 import * as Phaser from 'phaser'
-import { createResidents, direction, travelerPose, updateResidents } from './residents.ts'
+import { direction, travelerPose } from './residents.ts'
 import './style.css'
 import { Adventure } from './adventure.ts'
 import { enableEffects, sound } from './sounds.ts'
 import { icons, hearts } from './art/icons.ts'
 import { createScene } from './scene.ts'
-import { halfHeight, halfWidth, type Facing } from './world.ts'
+import { halfWidth, mapTop, stations, stationAt, type Facing } from './world.ts'
 import { Walker, type Mode } from './movement.ts'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -47,14 +47,13 @@ function start(game: Phaser.Scene) {
   strike.onlostpointercapture = () => adventure.release('touch')
   icons()
   const player = new Walker(game)
-  const residents = createResidents()
   const menu = get<HTMLDialogElement>('menu')
   const zoom = get<HTMLSelectElement>('zoom')
   const controls = get<HTMLSelectElement>('controls')
   const palette = get<HTMLSelectElement>('palette')
   const walkStyle = get('walkStyle')
   function changeMode(mode: Mode) {
-    player.switchMode(mode, residents)
+    player.switchMode(mode, [])
     controls.value = player.mode
     walkStyle.textContent = controls.selectedOptions[0].text
     if (menu.open) return
@@ -68,7 +67,7 @@ function start(game: Phaser.Scene) {
   }
   const requested = new URLSearchParams(location.search).get('mode')
   if (requested === 'four' || requested === 'free' || requested === 'grid')
-    player.switchMode(requested, residents)
+    player.switchMode(requested, [])
   controls.value = player.mode
   walkStyle.textContent = controls.selectedOptions[0].text
   controls.onchange = () => changeMode(controls.value as Mode)
@@ -116,7 +115,7 @@ function start(game: Phaser.Scene) {
     get('guide').hidden = !map
     get('options').hidden = map
     get('pin').style.left = 50 + (player.position.x / halfWidth) * 50 + '%'
-    get('pin').style.top = 50 + (player.position.y / halfHeight) * 50 + '%'
+    get('pin').style.top = ((player.position.y - mapTop) / scene.atlas.height) * 100 + '%'
     if (!menu.open) menu.showModal()
   }
   get('map').onclick = () => panel(true)
@@ -128,11 +127,25 @@ function start(game: Phaser.Scene) {
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
       menu.close()
   }
-  get('home').onclick = () => {
-    player.reset()
+  const jumps = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-zone]'))
+  let current = -1
+  function restart(index: number) {
+    const zone = stations[index]
+    release()
+    player.reset(zone, zone.facing)
     adventure.reset()
-    menu.close()
+    if (menu.open) menu.close()
   }
+  for (const button of jumps)
+    button.onclick = () => {
+      restart(Number(button.dataset.zone))
+      button.blur()
+    }
+  get('reset').onclick = () => {
+    restart(stationAt(player.position))
+    get('reset').blur()
+  }
+  get('home').onclick = () => restart(0)
   show.onchange = () => tips.classList.toggle('away', !show.checked)
   const resize = () => scene.resize(Number(zoom.value))
   zoom.onchange = resize
@@ -141,6 +154,10 @@ function start(game: Phaser.Scene) {
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+    if (!menu.open) {
+      if (e.code === 'KeyR') return restart(stationAt(player.position))
+      if (/^(Digit|Numpad)[0-3]$/.test(e.code)) return restart(Number(e.code.slice(-1)))
+    }
     if (e.code === 'KeyM') return panel(true)
     if (menu.open) {
       if (e.code === 'KeyB') menu.close()
@@ -234,18 +251,22 @@ function start(game: Phaser.Scene) {
     const dt = Math.max(0, Math.min(0.05, delta / 1000))
     if (!menu.open) {
       time += dt
-      player.advance(dt, always.checked || runButtons.size > 0, residents)
-      adventure.advance(dt, player.position, player.facing, player.aim, residents)
+      player.advance(dt, always.checked || runButtons.size > 0, [])
+      adventure.advance(dt, player.position, player.facing, player.aim)
       if (adventure.health === 0) {
-        player.reset()
-        adventure.reset()
-        get('modeName').textContent = 'Back at the crossroads'
+        restart(1)
+        get('modeName').textContent = 'Monsters reset'
         get('modeName').animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], {
           duration: 1600,
         })
       }
       if ((player.moving || adventure.swing) && !show.checked) tips.classList.add('away')
-      updateResidents(residents, player.position, dt, time, player.destination)
+    }
+    const zone = stationAt(player.position)
+    if (zone !== current) {
+      current = zone
+      for (const button of jumps)
+        button.setAttribute('aria-current', Number(button.dataset.zone) === zone ? 'location' : 'false')
     }
     if (health !== adventure.health) {
       health = adventure.health
@@ -256,14 +277,7 @@ function start(game: Phaser.Scene) {
       get('count').textContent = String(gems).padStart(2, '0')
     }
     strike.classList.toggle('down', Boolean(adventure.swing))
-    const pose = travelerPose(
-      player.facing,
-      time,
-      player.stride,
-      player.moving,
-      player.running,
-      residents,
-    )
-    scene.render(player.position, pose, residents, time)
+    const pose = travelerPose(player.facing, time, player.stride, player.moving, player.running)
+    scene.render(player.position, pose, time)
   })
 }

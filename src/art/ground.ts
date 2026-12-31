@@ -1,101 +1,239 @@
 import { Art, random } from './pixel.ts'
 import { C } from './palette.ts'
-import { flower } from './grove.ts'
-import { deck, farm } from './village.ts'
-import {
-  halfWidth as W,
-  halfHeight as H,
-  roads,
-  bridges,
-  breadth,
-  river,
-  gardens,
-  tile,
-} from '../world.ts'
+import { flower, foliage, stone } from './grove.ts'
+import { fence } from './village.ts'
+import { halfWidth as W, halfHeight as H, obstacles } from '../world.ts'
+
+// Low stone edging. All floor marks, including arrows, are painted at native resolution.
+function edging(p: Art, x: number, y: number, length: number) {
+  for (let i = 0; i < length; i += 8) {
+    p.stamp(
+      x + i,
+      y,
+      ['kkkkkkkk', 'kiiiiiij', 'kjjjjjjq', 'kjjqqjjq', 'kqqqqqqq', 'kkkkkkkk', 'dddddddd'],
+      C,
+    )
+  }
+}
+function pennant(p: Art, x: number, y: number, tone: 'red' | 'green' | 'blue') {
+  const c = {
+    ...C,
+    a: tone === 'red' ? C.a : tone === 'blue' ? C.m : C.e,
+    r: tone === 'red' ? C.r : tone === 'blue' ? C.n : C.d,
+  }
+  p.oval(x, y, 7, 2, C.d)
+  p.rect(x - 2, y - 23, 5, 24, C.k)
+  p.rect(x - 1, y - 23, 2, 22, C.t)
+  p.stamp(
+    x - 7,
+    y - 27,
+    [
+      '......kkk......',
+      '.....kkykk.....',
+      'kkkkkkkkkkkkkkk',
+      'ktyyyyyyyyyyytk',
+      'kkkkkkkkkkkkkkk',
+      '..kyraaaaaryk..',
+      '..kyraawaaryk..',
+      '..kyrawywaryk..',
+      '..kyawyyywayk..',
+      '..kyrawywaryk..',
+      '..kyraawaaryk..',
+      '..kyraaaaaryk..',
+      '..ktyraaarytk..',
+      '...ktyrrrytk...',
+      '....ktyrytk....',
+      '.....ktytk.....',
+      '......kkk......',
+    ],
+    c,
+  )
+  p.stamp(
+    x - 6,
+    y - 5,
+    ['.kkkkkkkkkkk.', 'kijjjjjjjjjqk', 'kjjjjjjjjjqqk', 'kqqqqqqqqqqqk', 'kkkkkkkkkkkkk'],
+    C,
+  )
+}
+function compass(p: Art) {
+  for (const [radius, color] of [
+    [23, C.d],
+    [22, C.q],
+    [20, C.k],
+    [19, C.i],
+    [18, C.j],
+    [15, C.q],
+    [14, C.s],
+    [13, C.f],
+  ] as const) {
+    p.oval(0, -4, radius, Math.round(radius * 0.83), color)
+  }
+  for (let i = 0; i < 12; i++) {
+    const angle = (i * Math.PI) / 6
+    p.line(
+      Math.cos(angle) * 15,
+      Math.sin(angle) * 12 - 4,
+      Math.cos(angle) * 19,
+      Math.sin(angle) * 16 - 4,
+      C.q,
+    )
+  }
+  for (let i = 0; i < 4; i++) {
+    p.ctx.save()
+    p.ctx.translate(0, -4)
+    p.ctx.rotate((i * Math.PI) / 2)
+    p.stamp(
+      -3,
+      -12,
+      ['...t...', '...t...', '..twt..', '..twt..', '.twwtt.', '.twwtt.', 'twwwttt', 'twwwttt'],
+      C,
+    )
+    p.ctx.restore()
+  }
+}
 
 export function ground() {
   const p = new Art(W * 2, H * 2, W, H)
-  const rand = random(87)
-  const path = new Uint8Array(4 * W * H)
-  const index = (x: number, y: number) => (y + H) * W * 2 + x + W
-  for (const [radius, points] of roads)
-    for (let i = 1; i < points.length; i++) {
-      const [a, b] = points[i - 1],
-        [c, d] = points[i]
-      const top = Math.min(b, d) * tile - 3,
-        bottom = Math.max(b, d) * tile - 3
-      for (let y = top - radius; y <= bottom + radius; y++) {
-        const inset = Math.max(0, top - y - radius + 4, y - bottom - radius + 4)
-        path.fill(
-          1,
-          index(Math.min(a, c) * tile - radius + inset, y),
-          index(Math.max(a, c) * tile + radius - inset + 1, y),
-        )
+  const rand = random(41)
+  p.rect(-W, -H, W * 2, H * 2, C.l)
+  const trees = [0, 1, 2].map((i) => foliage(i, false, i === 2).canvas)
+  for (let y = -H; y < H + 48; y += 24)
+    for (let x = -W; x < W + 28; x += 26) {
+      if (y < -55 || y > 225 || Math.abs(x + (y % 48 === 0 ? 10 : 0)) >= 156) {
+        p.ctx.drawImage(trees[Math.floor(rand() * 3)], x - 18 + (y % 48 === 0 ? 10 : 0), y - 37)
       }
     }
-  p.rect(-W, -H, 2 * W, 2 * H, C.v)
-  for (let y = -H; y < H; y += 8)
-    for (let x = -W; x < W; x += 8) {
-      if ((x + y) % 16 === 0) p.stamp(x + 1, y + 2, ['l...l', '.l.l.', '..l..'], C)
-      else if (rand() < 0.5) p.stamp(x + 1, y + 2, ['..p.', 'p...'], C)
-    }
-  const wet = (x: number, y: number) => Math.abs(x - river(y)) <= breadth(y)
-  for (let y = -H; y < H; y++)
-    for (let x = -W; x < W; x++) {
-      if (wet(x, y)) {
-        const edge = (r: number) =>
-          !wet(x - r, y - r) || !wet(x + r, y - r) || !wet(x - r, y + r) || !wet(x + r, y + r)
-        p.rect(x, y, 1, 1, edge(1) ? C.d : edge(3) ? C.b : edge(4) ? C.n : edge(6) ? C.c : C.m)
-      } else if (path[index(x, y)]) {
-        const edge = (r: number) =>
-          !path[index(x - r, y)] ||
-          !path[index(x + r, y)] ||
-          !path[index(x, y - r)] ||
-          !path[index(x, y + r)]
-        p.rect(x, y, 1, 1, edge(1) ? C.l : edge(2) ? C.s : C.f)
+  p.rect(-143, -58, 286, 264, C.v)
+  // Sand ring, grassy practice plot and a slalom below the bridge.
+  for (let y = -53; y <= 203; y++) {
+    const r = Math.max(0, Math.abs(y + 4) - 34)
+    const taper = Math.ceil(r / 3) * 2
+    if (y < 40) {
+      for (const [pad, color] of [
+        [0, C.g],
+        [1, C.l],
+        [3, C.t],
+        [5, C.s],
+        [7, C.f],
+      ] as const) {
+        p.rect(-143 + taper + pad, y, 125 - 2 * taper - 2 * pad, 1, color)
       }
+    } else if (y >= 94) {
+      const inset = Math.max(0, Math.abs(y - 147) - 44)
+      p.rect(-138 + inset, y, 276 - 2 * inset, 1, C.l)
+      p.rect(-136 + inset, y, 272 - 2 * inset, 1, C.v)
     }
-  // Broken stone paving and small tufts soften the old paths.
-  for (let y = -H + 2; y < H - 2; y += 3)
-    for (let x = -W + 2; x < W - 2; x += 3) {
-      if (wet(x, y)) continue
-      if (path[index(x, y)]) {
-        if (
-          !path[index(x - 2, y)] ||
-          !path[index(x + 2, y)] ||
-          !path[index(x, y - 2)] ||
-          !path[index(x, y + 2)]
-        ) {
-          if (rand() < 0.65) p.stamp(x - 1, y - 1, ['.l.', 'llv', '.v.'], C)
-        } else if (rand() < 0.048)
-          p.stamp(x - 2, y - 2, ['.ppp.', 'pssss', '.ttt.'], { ...C, p: C.w, t: C.t })
-      } else if (rand() < 0.025) p.stamp(x - 1, y - 1, ['.p..', 'lp.l', '.ll.'], C)
-    }
-  for (let y = -H; y < H; y += 8)
-    for (let x = -W; x < W; x += 8) {
-      if (wet(x - 6, y) && wet(x + 6, y)) continue
-      if (path[index(x, y)] && rand() < 0.28) {
-        p.rect(x, y, 2, 1, C.s)
-        p.rect(x + 3, y - 1, 1, 1, C.s)
-      } else if (!path[index(x, y)] && !wet(x, y) && rand() < 0.035) flower(p, x, y, 1)
-    }
-  for (const [x, y, t] of [
-    [-91, -20, 0],
-    [-28, -24, 1],
-    [-29, 14, 2],
-    [27, -30, 0],
-    [21, 53, 0],
-    [-41, 84, 1],
-    [-136, 19, 2],
-    [148, 17, 3],
-    [16, -66, 1],
-    [151, -93, 0],
-    [97, 105, 3],
-  ]) {
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) flower(p, x + 6 * i + j, y + 5 * j, t)
   }
-  for (const [x, y] of bridges) deck(p, x, y)
-  for (const [x, y] of gardens) farm(p, x, y)
+  for (let y = -52; y < 203; y += 6)
+    for (let x = -140; x < 140; x += 7) {
+      const a = x + Math.floor(rand() * 4),
+        b = y + Math.floor(rand() * 4)
+      if (a < -22 && b < 40) {
+        if (rand() < 0.33) p.stamp(a, b, ['.s..', 's..s'], C)
+      } else if (rand() < 0.3) p.stamp(a, b, ['l..l', '.ll.'], C)
+      else if (rand() < 0.5) p.stamp(a, b, ['..p', 'p..'], C)
+    }
+  for (const x of [-124, -91, -55]) {
+    for (const y of [-22, 3, 27]) p.stamp(x, y, ['..ss..', 'ss..ss'], C)
+  }
+  // Straight approach and stone landing at the center.
+  for (let y = -48; y <= 108; y += 8)
+    for (let x = -16; x < 16; x += 8) {
+      p.rect(x, y, 8, 8, C.s)
+      p.rect(x, y, 7, 7, C.f)
+      p.rect(x + 1, y, 5, 1, C.w)
+      if (rand() < 0.4) p.rect(x + 1, y + 5, 2, 1, C.s)
+    }
+  p.rect(-39, -13, 78, 20, C.f)
+  for (const d of [-1, 1]) {
+    p.ctx.save()
+    p.ctx.scale(d, 1)
+    p.stamp(
+      26,
+      -7,
+      ['...h....', '...hh...', 'hhhhhh..', 'hhhhhhh.', 'hhhhhh..', '...hh...', '...h....'],
+      C,
+    )
+    p.ctx.restore()
+  }
+  compass(p)
+  p.stamp(-4, 21, ['..hhh..', '..hhh..', '..hhh..', 'hhhhhhh', '.hhhhh.', '..hhh..', '...h...'], C)
+  // Brook and timber bridge. Water begins beyond the two practice paddocks.
+  for (let x = -W; x < W; x += 8) {
+    const top = 46 + Math.floor(rand() * 4),
+      bottom = 90 + Math.floor(rand() * 4)
+    p.rect(x, top, 8, bottom - top, C.d)
+    p.rect(x, top + 1, 8, bottom - top - 2, C.b)
+    p.rect(x, top + 4, 8, bottom - top - 5, C.n)
+    p.rect(x, top + 5, 8, bottom - top - 7, C.c)
+    p.rect(x, top + 7, 8, bottom - top - 11, C.m)
+  }
+  for (const x of [-100, -78, 55, 109, 121]) {
+    const y = 60 + Math.floor(rand() * 21)
+    p.stamp(x, y, ['..gggg..', '.glllg..', 'glllglll', 'gllllllg', '.ggllgg.', '..dddd..'], C)
+    if (x === 55 || x === -100) p.stamp(x + 2, y - 2, ['.z.', 'zwz', '.z.'], C)
+  }
+  p.rect(-24, 40, 48, 54, C.k)
+  for (let y = 40; y < 94; y += 6) {
+    p.rect(-24, y, 48, 5, C.t)
+    p.rect(-24, y, 48, 1, C.s)
+    p.rect(-12 + Math.round(rand() * 17), y + 3, 8, 1, C.b)
+    for (const d of [-1, 1]) p.rect(d * 19, y + 2, 2, 2, C.h)
+  }
+  for (const d of [-1, 1]) {
+    const x = d * 25
+    p.rect(x - 2, 36, 5, 58, C.k)
+    p.rect(x - 1, 36, 3, 58, C.b)
+    p.rect(x - 1, 36, 1, 58, C.s)
+    for (const y of [34, 59, 84])
+      p.stamp(
+        x - 3,
+        y,
+        [
+          '.kkkkk.',
+          'ksssssk',
+          'kstttsk',
+          'ksstssk',
+          'ksssssk',
+          'khbbbhk',
+          'khbbbhk',
+          'khbbbhk',
+          'kkkkkkk',
+        ],
+        C,
+      )
+  }
+  for (const d of [-1, 1]) {
+    edging(p, d < 0 ? -144 : 24, -50, 120)
+    const rail = fence(7).canvas
+    p.ctx.drawImage(rail, d < 0 ? -141 : 29, 34)
+    for (const x of [32, 128]) {
+      for (const y of [-29, 37]) pennant(p, x * d, y, d < 0 ? 'red' : 'green')
+    }
+    for (let i = 0; i < 15; i++) {
+      flower(p, d * (33 + Math.floor(rand() * 96)), 94 + Math.floor(rand() * 7), i % 4)
+      flower(p, d * (20 + Math.floor(rand() * 110)), 199 + Math.floor(rand() * 5), i % 4)
+    }
+    for (const x of [21, 25, 136])
+      for (const y of [-26, 25]) {
+        flower(p, x * d, y + Math.floor(rand() * 6), d < 0 ? 2 : 1)
+      }
+    pennant(p, 32 * d, 105, 'blue')
+    for (let y = -32; y <= 200; y += 16) {
+      if (y >= 40 && y < 110) continue
+      p.ctx.drawImage(foliage(1, true, y % 32 === 0).canvas, 152 * d - 18, y - 36)
+    }
+  }
+  edging(p, -24, -50, 48)
+  edging(p, -144, 204, 288)
+  for (const { x, y } of obstacles) {
+    p.oval(x, y + 2, 8, 4, C.g)
+    p.ctx.drawImage(stone(0).canvas, x - 8, y - 12)
+  }
+  for (const x of [-124, 124]) {
+    for (let y = 117; y < 184; y += 17)
+      p.stamp(x - 3, y, ['..ww..', '.wyyw.', 'wyyyyw', '.wyyw.', '..ww..'], C)
+  }
   return p
 }
 

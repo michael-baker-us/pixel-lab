@@ -1,35 +1,19 @@
-import { directions, openGround, tile, type Facing, type Point, type Occupant } from './world.ts'
+import {
+  directions,
+  openGround,
+  nests,
+  beds,
+  tile,
+  type Facing,
+  type Point,
+  type Occupant,
+} from './world.ts'
 
 import { reach, slashDuration, spinDuration, swordPose, type Swing } from './sword.ts'
 
 export type Cue = 'swing' | 'chop' | 'hit' | 'hurt' | 'pickup' | 'guard' | 'charge' | 'spin'
 type Particle = Point & { vx: number; vy: number; age: number; kind: 'leaf' | 'spark' | 'star' }
 type Patch = Point & { timer: number }
-const nests = [
-  [0, 23],
-  [-97, 0],
-  [0, -59],
-  [131, 31],
-  [192, -112],
-  [-141, -81],
-  [-170, 128],
-  [0, 125],
-  [123, 128],
-]
-const tufts = [
-  [-121, 16, 3, 2],
-  [17, 16, 4, 2],
-  [-209, -34, 4, 2],
-  [19, -93, 2, 3],
-  [118, 30, 3, 2],
-  [-60, 90, 3, 2],
-  [-24, -53, 2, 3],
-  [-205, 82, 2, 2],
-  [153, -91, 3, 2],
-  [145, 121, 4, 2],
-  [-26, 61, 2, 3],
-  [17, 102, 3, 2],
-]
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 function clear(p: Point) {
   return openGround(Math.round(p.x / tile) * tile, Math.round(p.y / tile) * tile)
@@ -77,14 +61,15 @@ export class Adventure {
   particles: Particle[] = []
   private held = new Set<string>()
   private queued = false
+  private chopped = false
   private struck = new Set<Point>()
   private cue: (sound: Cue) => void
   constructor(cue: (sound: Cue) => void = () => {}) {
     this.cue = cue
-    for (const [x, y, w, h] of tufts)
+    for (const { x, y, cols: w, rows: h } of beds)
       for (let i = 0; i < w; i++)
         for (let j = 0; j < h; j++) {
-          const point = { x: x + 4 + i * 8, y: y + j * 7 }
+          const point = { x: x + i * 8, y: y + j * 7 }
           if (clear(point)) this.patches.push({ ...point, timer: 0 })
         }
   }
@@ -131,15 +116,14 @@ export class Adventure {
     const start = swordPose(s).angle
     const end = swordPose({ ...s, time: s.time + dt }).angle
     const hits = (p: Point) => inArc(player, p, (start + end) / 2, Math.abs(end - start) / 2)
-    let chopped = false
     for (const [i, p] of this.patches.entries()) {
       if (p.timer || !hits(p)) continue
       this.burst(p, 'leaf')
-      p.timer = 10
-      if (i % 6 === 0) this.drops.push({ x: p.x, y: p.y, age: 0 })
-      chopped = true
+      p.timer = 5
+      if ((i + 5) % 6 === 0) this.drops.push({ x: p.x, y: p.y, age: 0 })
+      if (!this.chopped) this.cue('chop')
+      this.chopped = true
     }
-    if (chopped) this.cue('chop')
     for (const e of this.enemies) {
       if (!e.hp || this.struck.has(e) || !hits(e)) continue
       this.struck.add(e)
@@ -148,7 +132,7 @@ export class Adventure {
       this.burst(e, 'spark')
       this.cue('hit')
       if (!e.hp) {
-        e.timer = 12
+        e.timer = 8
         this.drops.push({ x: e.x, y: e.y, age: 0 })
       } else {
         const a = Math.atan2(e.y - player.y, e.x - player.x)
@@ -163,6 +147,7 @@ export class Adventure {
       this.swing = { kind: 'slash', time: 0, heading: Math.atan2(aim.y, aim.x), facing }
       this.queued = false
       this.struck.clear()
+      this.chopped = false
       this.cue('swing')
     }
     const s = this.swing
@@ -179,6 +164,7 @@ export class Adventure {
         return
       }
       this.struck.clear()
+      this.chopped = false
       s.kind = 'spin'
       s.time = 0
       this.cue('spin')
@@ -232,7 +218,7 @@ export class Adventure {
     for (const [i, e] of this.enemies.entries()) {
       if (!e.hp) {
         e.timer -= dt
-        if (e.timer <= 0 && distance(player, e.home) > 52) {
+        if (e.timer <= 0 && distance(player, e.home) > 30) {
           e.hp = i % 3 === 1 ? 2 : 1
           e.x = e.home.x
           e.y = e.home.y
@@ -244,7 +230,7 @@ export class Adventure {
       e.phase += dt
       e.hurt = Math.max(0, e.hurt - dt)
       const r = distance(e, player)
-      // Wake up only at close range. The starting crossroads remain safe while idle.
+      // Wake up only at close range. All knockback and pursuit stay inside the sand ring.
       if (!e.hurt) {
         e.hop = Math.max(0, Math.sin(e.phase * 4))
         const target = r < 19 && distance(e.home, player) < 32 ? player : e.home
@@ -254,7 +240,7 @@ export class Adventure {
         e.dy = Math.sin(a) * speed
       }
       const dest = { x: e.x + e.dx * dt, y: e.y + e.dy * dt }
-      if (clear(dest) && !residents.some((other) => distance(other, dest) < 12)) {
+      if (dest.x <= -41 && clear(dest) && !residents.some((other) => distance(other, dest) < 12)) {
         e.x = dest.x
         e.y = dest.y
       }

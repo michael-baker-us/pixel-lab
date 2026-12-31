@@ -1,4 +1,19 @@
-import { homes, tile, type Facing, type Point } from './world.ts'
+import { at, tile, type Facing, type Point } from './world.ts'
+
+export const people = [
+  { ...at(-2, 2), style: 1 },
+  { ...at(3, -1), style: 2 },
+  { ...at(13, 4), style: 3 },
+  { ...at(-8, -4), style: 4 },
+  { ...at(-4, 9), style: 5 },
+]
+export const pets = [
+  [-32, -16],
+  [160, -16],
+  [-192, 48],
+  [32, -144],
+]
+export const homes = [...people, ...pets.map(([x, y]) => ({ x, y, style: 6 }))]
 
 export type Activity = 'idle' | 'walk' | 'run' | 'wave' | 'tend' | 'hop' | 'sniff'
 export type Expression = 'open' | 'blink' | 'happy'
@@ -207,7 +222,7 @@ export function travelerPose(
   stride: number,
   walking: boolean,
   running: boolean,
-  residents: Resident[],
+  residents: Resident[] = [],
 ) {
   const pose = idlePose(facing, t, 0)
   if (walking) {

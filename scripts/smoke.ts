@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium, webkit } from 'playwright'
 import { pathToFileURL } from 'node:url'
-import { halfWidth, halfHeight } from '../src/world.ts'
+import { halfWidth, mapTop, mapHeight } from '../src/world.ts'
 
 const channel =
   process.env.CHROME_CHANNEL ?? (existsSync(chromium.executablePath()) ? undefined : 'chrome')
@@ -35,16 +35,35 @@ for (const mobile of [false, true]) {
     const normal = await width()
     assert.equal(await page.locator('#controls').inputValue(), 'free')
     assert.equal(await page.locator('#hearts').getAttribute('aria-label'), '3 of 3 hearts')
-    if (mobile) await press('#strike')
-    else await page.keyboard.press('Space')
-    await page.waitForTimeout(250)
-    await page.keyboard.down('ArrowDown')
-    await page.waitForTimeout(350)
-    await page.keyboard.up('ArrowDown')
-    await page.waitForFunction(() => Number(document.getElementById('count')!.textContent) > 0)
-    await press('#settings')
-    await press('#home')
-    await page.waitForFunction(() => document.getElementById('count')!.textContent === '00')
+    for (const zone of [2, 1, 3]) {
+      const selector = '[data-zone="' + zone + '"]'
+      if (mobile) await press(selector)
+      else await page.keyboard.press(String(zone))
+      await page.waitForSelector(selector + '[aria-current="location"]')
+      if (zone === 3) {
+        await page.screenshot({ path: 'test-results/' + label + '-course.png' })
+        break
+      }
+      if (mobile) await press('#strike')
+      else await page.keyboard.press('Space')
+      await page.waitForTimeout(250)
+      const key = zone === 1 ? 'ArrowLeft' : 'ArrowRight'
+      await page.keyboard.down(key)
+      await page.waitForTimeout(350)
+      await page.keyboard.up(key)
+      await page.waitForFunction(() => Number(document.getElementById('count')!.textContent) > 0)
+      if (mobile) await press('#reset')
+      else await page.keyboard.press('r')
+      await page.waitForFunction(() => document.getElementById('count')!.textContent === '00')
+      assert.equal(await page.getAttribute(selector, 'aria-current'), 'location')
+    }
+    if (mobile) {
+      await press('#map')
+      await press('#hub')
+    } else await page.keyboard.press('0')
+    await page.waitForFunction(
+      () => document.querySelector('#hub')?.getAttribute('aria-current') === 'location',
+    )
     if (mobile) {
       const pad = await page.locator('#pad').boundingBox()
       assert.ok(pad)
@@ -100,7 +119,7 @@ for (const mobile of [false, true]) {
     }
     await press('#map')
     const top = await page.locator('#pin').evaluate((el) => parseFloat(el.style.top))
-    assert.ok((await pin()) > 50 && top > 50, 'expected diagonal travel')
+    assert.ok((await pin()) > 50 && top > (-100 * mapTop) / mapHeight, 'expected diagonal travel')
     await press('.close')
     await press('#settings')
     await page.selectOption('#controls', 'grid')
@@ -126,7 +145,7 @@ for (const mobile of [false, true]) {
       .locator('#pin')
       .evaluate((el) => [parseFloat(el.style.left), parseFloat(el.style.top)])
     assert.equal(Math.round(((leftPercent - 50) * halfWidth) / 50), -4, 'left resumes on release')
-    assert.equal(Math.round(((topPercent - 50) * halfHeight) / 50), -1, 'up takes over in one tick')
+    assert.equal(Math.round((topPercent * mapHeight) / 100 + mapTop), -1, 'up takes over in one tick')
     await replay.close()
     console.log(label, 'passed')
   } finally {

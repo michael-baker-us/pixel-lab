@@ -335,15 +335,10 @@ body.mono {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  top: max(24px, env(safe-area-inset-top));
+  top: max(86px, calc(62px + env(safe-area-inset-top)));
   opacity: 0;
   pointer-events: none;
   padding: 10px 16px;
-}
-@media (max-width: 700px) {
-  #modeName {
-    top: calc(74px + env(safe-area-inset-top));
-  }
 }
 @media (max-width: 360px) {
   #tips {
@@ -441,5 +436,128 @@ i {
   #tips {
     bottom: 14px;
     font-size: 17px;
+  }
+}
+
+.stations {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+  height: 45px;
+  gap: 3px;
+  pointer-events: auto;
+}
+.stations button,
+#reset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 100%;
+  background: none;
+  color: var(--paper);
+}
+.stations button:hover,
+.stations button[aria-current='location'] {
+  color: var(--ink);
+  background: var(--paper);
+}
+.stations button:hover kbd,
+.stations button[aria-current='location'] kbd,
+#reset kbd {
+  background: var(--ink);
+  color: var(--paper);
+}
+.stations button[data-zone='1'] kbd {
+  background: #ae403f;
+  color: #fff1c9;
+}
+.stations button[data-zone='2'] kbd {
+  background: #27785b;
+  color: #fff1c9;
+}
+.stations button[data-zone='3'] kbd {
+  background: #365275;
+  color: #fff1c9;
+}
+#reset {
+  width: auto;
+  height: 45px;
+  color: var(--ink);
+  background: var(--paper);
+}
+#hub {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 6px 14px;
+  margin-top: 14px;
+}
+@media (max-width: 950px) {
+  .stations {
+    top: 60px;
+  }
+  #modeName {
+    top: 136px;
+  }
+}
+@media (max-width: 620px), (max-height: 500px) {
+  #reset {
+    height: 39px;
+    padding: 0 9px;
+  }
+  .stations {
+    top: 54px;
+    height: 38px;
+  }
+  .stations button {
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 21px;
+  }
+  #modeName {
+    top: 122px;
+  }
+}
+@media (pointer: coarse), (max-width: 460px) {
+  #reset kbd,
+  .stations kbd {
+    display: none;
+  }
+  .stations button {
+    padding: 0 12px;
+  }
+}
+@media (max-height: 500px) and (max-width: 950px) {
+  .stations {
+    top: 0;
+  }
+  .stations button {
+    padding: 0 6px;
+  }
+  #modeName {
+    top: 74px;
+  }
+}
+@media (max-width: 640px) and (max-height: 500px) {
+  .stations {
+    top: 50px;
+  }
+}
+
+@media (max-width: 360px) {
+  header {
+    left: 9px;
+    right: 9px;
+  }
+  nav {
+    gap: 9px;
+  }
+  .stats {
+    padding: 0 6px;
+    gap: 2px;
+  }
+  #reset {
+    padding: 0 6px;
   }
 }

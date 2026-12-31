@@ -2,13 +2,13 @@ import { test, assert, beforeAll, afterAll } from 'vitest'
 import * as Phaser from 'phaser'
 import {
   at,
-  bridges,
+  stations,
+  stationAt,
+  nests,
+  halfWidth,
+  halfHeight,
   canStand,
-  cottages,
   directions,
-  homes,
-  river,
-  roads,
   spawn,
   tile,
 } from '../src/world.ts'
@@ -111,10 +111,10 @@ test('held walking and running cover the intended number of tiles at different r
     for (const run of [false, true]) {
       const w = gridWalker()
       w.press('right', 'east')
-      for (let i = 0; i < hz; i++) w.advance(1 / hz, run, homes)
+      for (let i = 0; i < hz; i++) w.advance(1 / hz, run, [])
       assert.ok(Math.abs(w.position.x - tile * (run ? 7.5 : 3.75)) < 1e-6)
       w.clear()
-      w.advance(0.4, run, homes)
+      w.advance(0.4, run, [])
       assert.deepEqual(w.position, at(run ? 8 : 4, 0))
     }
   }
@@ -148,7 +148,7 @@ test('a quick corner input is buffered once, and a wall blocks the whole step', 
   w.release('down')
   w.press('right', 'east')
   w.advance(0.4, true, [])
-  assert.deepEqual(w.position, at(1, 2)) // Fence one tile east.
+  assert.deepEqual(w.position, at(1, 2)) // Flag one tile east.
   assert.equal(w.facing, 'east')
   w.reset()
   assert.deepEqual(w.position, spawn)
@@ -156,26 +156,26 @@ test('a quick corner input is buffered once, and a wall blocks the whole step', 
   assert.deepEqual(w.position, spawn)
 })
 
-test('every painted road and all three bridges can be walked from end to end', () => {
-  for (const [, points] of roads) {
-    let [x, y] = points[0]
-    assert.ok(canStand(x * tile, y * tile))
-    for (const [a, b] of points.slice(1)) {
-      assert.ok(a === x || b === y)
-      while (x !== a || y !== b) {
-        x += Math.sign(a - x)
-        y += Math.sign(b - y)
-        assert.ok(canStand(x * tile, y * tile), 'blocked road at ' + x + ',' + y)
-      }
+test('a station jump cancels motion, turns toward the drill and preserves movement mode', () => {
+  for (const mode of ['grid', 'free', 'four'] as const) {
+    const w = gridWalker()
+    w.switchMode(mode, [])
+    for (const [i, station] of stations.entries()) {
+      w.press('down', 'south')
+      w.advance(3 / 60, false, [])
+      w.reset(station, station.facing)
+      w.advance(1, false, [])
+      assert.deepEqual(w.position, { x: station.x, y: station.y })
+      assert.isUndefined(w.destination)
+      assert.equal(w.facing, station.facing)
+      assert.deepEqual(w.aim, directions[station.facing])
+      assert.equal(stationAt(w.position), i)
+      assert.equal(w.mode, mode)
     }
-  }
-  for (const [x, y] of bridges) {
-    for (let dx = -2; dx <= 2; dx++) assert.ok(canStand(x + dx * tile, y))
-    for (const dy of [-tile, tile]) assert.ok(!canStand(river(y + dy), y + dy))
   }
 })
 
-test('four-way flood fill reaches every cottage door and a cell beside each resident', () => {
+test('all stations, monster nests and open tiles are reachable from the center on foot', () => {
   const queue = [spawn]
   const seen = new Set(['0,0'])
   for (const p of queue) {
@@ -188,8 +188,12 @@ test('four-way flood fill reaches every cottage door and a cell beside each resi
       seen.add(key)
     }
   }
-  for (const [x, y] of cottages) assert.ok(seen.has(x + ',' + (y + tile / 2)), 'door at ' + x + ',' + y)
-  for (const a of homes) assert.ok(queue.some((p) => Math.hypot(a.x - p.x, a.y - p.y) === tile))
+  for (const { x, y } of stations) assert.ok(seen.has(x + ',' + y))
+  for (const [x, y] of nests)
+    assert.ok(seen.has(Math.round(x / tile) * tile + ',' + Math.round(y / tile) * tile))
+  for (let x = -halfWidth; x <= halfWidth; x += tile)
+    for (let y = -halfHeight; y <= halfHeight; y += tile)
+      if (canStand(x, y)) assert.ok(seen.has(x + ',' + y), 'unreachable cell at ' + x + ',' + y)
 })
 
 test('each tick moves the camera by one pixel while walking and two while running', () => {
@@ -238,15 +242,15 @@ test('free walk changes direction and stops between tiles at the same speed on d
   }
 })
 
-test('free walk respects signposts, residents and their next step', () => {
+test('free walk respects flag posts, residents and their next step', () => {
   const w = pixelWalker()
   w.switchMode('free', [])
   w.press('right', 'east')
-  w.advance(walkTime, false, [])
+  w.advance(2 * walkTime, false, [])
   w.release('right')
   w.press('up', 'north')
   w.advance(0.5, true, [])
-  assert.deepEqual(w.position, { x: tile, y: -5 })
+  assert.deepEqual(w.position, { x: 2 * tile, y: -21 })
   for (const a of [{ ...at(1, 0) }, { ...at(2, 0), destination: at(1, 0) }]) {
     w.reset()
     w.press('right', 'east')
@@ -295,18 +299,21 @@ test('the grid blocks a moving resident’s reserved tile until it becomes free'
   assert.deepEqual(w.position, at(0, -1))
 })
 
-test('all modes cross the bridge and cannot walk north through its railing', () => {
+test('all modes cross the bridge and stop at the side rail', () => {
   for (const mode of ['grid', 'free', 'four'] as const) {
     const w = gridWalker()
     w.switchMode(mode, [])
-    w.press('right', 'east')
-    w.advance(runTime * 5, true, [])
-    assert.deepEqual(w.position, at(5, 0))
-    w.release('right')
+    w.press('down', 'south')
+    w.advance(runTime * 6, true, [])
+    assert.deepEqual(w.position, at(0, 6))
+    w.release('down')
     w.press('up', 'north')
+    w.advance(runTime * 2, true, [])
+    w.release('up')
+    w.press('right', 'east')
     w.advance(0.5, true, [])
-    assert.equal(w.position.x, 5 * tile)
-    assert.equal(w.position.y, mode === 'grid' ? 0 : -5)
+    assert.equal(w.position.x, mode === 'grid' ? tile : 20)
+    assert.equal(w.position.y, 4 * tile)
   }
 })
 
@@ -314,9 +321,12 @@ test('free walk slides along a wall when only one axis is blocked', () => {
   const w = pixelWalker()
   w.switchMode('free', [])
   w.press('right', 'east')
-  w.advance(walkTime, false, [])
+  w.advance(2 * walkTime, false, [])
+  w.release('right')
   w.press('up', 'north')
+  w.advance(16 / 60, false, [])
+  w.press('right', 'east')
   w.advance(9 / 60, false, [])
-  assert.closeTo(w.position.x, tile + 9 * Math.SQRT1_2, 1e-6)
-  assert.equal(w.position.y, -5)
+  assert.closeTo(w.position.x, 2 * tile + 9 * Math.SQRT1_2, 1e-6)
+  assert.equal(w.position.y, -21)
 })

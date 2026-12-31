@@ -105,11 +105,11 @@ export class Walker {
     this.ticks = this.stride = this.distance = 0
     this.running = this.moving = false
   }
-  reset() {
+  reset(point: Point = spawn, facing: Facing = 'south') {
     this.clear()
-    this.position = { ...spawn }
-    this.facing = 'south'
-    this.aim = directions.south
+    this.position = { x: point.x, y: point.y }
+    this.facing = facing
+    this.aim = directions[facing]
     this.sync()
   }
   switchMode(mode: Mode, actors: Occupant[]) {
