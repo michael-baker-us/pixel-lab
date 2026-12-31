@@ -115,9 +115,9 @@ export class Adventure {
     e.hop = 0
     e.recoil = { ...velocity, slide, blocked }
   }
-  private damage(player: Point, incoming: Point) {
-    if (this.invulnerable || this.practice.tuning.invincible || this.practice.dodging) return
-    this.health = Math.max(0, this.health - 1)
+  hurt(player: Point, hearts: 0.5 | 1) {
+    if (this.invulnerable || this.practice.tuning.invincible || this.practice.dodging) return false
+    this.health = Math.max(0, this.health - hearts)
     this.invulnerable = protectionFrames / 60
     this.guarding = 0
     this.burst(player, 'spark')
@@ -125,6 +125,10 @@ export class Adventure {
     this.clear()
     this.swing = undefined
     this.practice.sweep = undefined
+    return true
+  }
+  private damage(player: Point, incoming: Point) {
+    if (!this.hurt(player, 1)) return
     // Sixteen ticks at 1.25 pixels per tick with default tuning.
     const length = 20 * this.practice.tuning.knockback
     if (length) return impulse(incoming, length)

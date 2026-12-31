@@ -25,8 +25,12 @@ Each area shows its keyboard or touch controls for six seconds when you arrive. 
 | 9 | Traversal | Press E to jump north over the ledge. Walk back via either staircase. |
 | T | Items | Press E to shoot the middle target. Use Q to cycle between bow, bomb and boomerang. |
 | F | Climbing | Climb the ladder or take the vines on the right. Hold Up and add Left approaching the bend. Hold Shift or B for a faster climb. |
-| G | Swimming | Walk into the pond and swim through all three gold rings. Hold Shift or B to swim faster. |
+| G | Swimming | Swim through all three gold rings. Each ring refills stamina once per swim, shows a check mark and disappears. Hold Shift or B to swim faster. |
 | 0 | Center | Return to the compass for a safe start. On touch screens, open the map and choose Return to center. |
+
+The [stamina wheel](docs/stamina.gif) appears on vines and in the pond. Moving drains it, and holding Shift or B costs more per stroke or step. Hold still to conserve stamina. The wheel turns red at one quarter and refills on land. Ladders cost no stamina.
+
+If the wheel empties, you drop from the vines or return to the shore where you entered the pond. You flinch and lose half a heart on landing. All three rings reappear and the counter resets as soon as you reach shore, whether you swim out or get rescued. Wait for the wheel to refill before climbing vines or swimming again.
 
 To reach the new drills on foot, head south through the rock course. Follow the path to the end, then go left for the cliff or right for the pond. Climbing and swimming start automatically. The sword and roll are disabled until you reach solid ground.
 

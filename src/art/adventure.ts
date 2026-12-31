@@ -232,12 +232,12 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25,
 }
 
 // Boots skid, the guard drops, and the cloak flashes while control is locked.
-export function flinch(p: Art, facing: Facing, frame: number) {
+export function flinch(p: Art, facing: Facing, frame: number, falling = false) {
   const side = facing === 'east' || facing === 'west'
   const back = facing === 'north'
-  const flash = frame % 6 < 3
+  const flash = !falling && frame % 6 < 3
   const inks = flash ? { ...C, e: C.a, d: C.r, c: C.w } : C
-  p.oval(0, -1, 7, 2, C.d)
+  if (!falling) p.oval(0, -1, 7, 2, C.d)
   if (facing === 'west') p.ctx.scale(-1, 1)
   for (const x of [-6, 2]) p.stamp(x, -5, ['.kkk.', 'khtbk', 'khbbk', 'kbbbk', '.kkk.'], C)
   p.ctx.translate(side ? -1 : 0, frame < 6 ? 0 : 1)
@@ -254,7 +254,7 @@ export function flinch(p: Art, facing: Facing, frame: number) {
   ], inks)
   head(p, side, back, true)
   p.stamp(-5, -11, ['kaaaaaaaak', '.kraayaark', '..krryrkk.'], C)
-  if (!back) shield(p, side, back, true, false)
+  if (!back && !falling) shield(p, side, back, true, false)
 }
 
 export function wisp(p: Art, e: Adventure['enemies'][number]) {
@@ -401,7 +401,7 @@ export function climbing(p: Art, x: number, y: number) {
   cloakAndHead(p, false, true, false, lift)
 }
 
-export function swimming(p: Art, pose: Pose, t: number) {
+export function swimming(p: Art, pose: Pose, t: number, submerge = 0) {
   const moving = pose.activity !== 'idle'
   const bob = Math.round(Math.sin(t * 5))
   const side = pose.facing === 'west' || pose.facing === 'east'
@@ -419,6 +419,13 @@ export function swimming(p: Art, pose: Pose, t: number) {
     }
   }
   p.ctx.save()
+  if (submerge) {
+    p.ctx.beginPath()
+    p.ctx.rect(-16, -24, 32, 27)
+    p.ctx.clip()
+    p.ctx.translate(0, Math.round(24 * submerge))
+  }
+  p.ctx.save()
   p.ctx.translate(0, 8 + bob)
   p.stamp(-6, -12, ['.krrrrrrrrk.', 'kaaaaaaaaark', 'kceeeeeeeedk', 'keeeeeeeeedd'], C)
   head(p, side, back, pose.eyes !== 'open')
@@ -428,6 +435,14 @@ export function swimming(p: Art, pose: Pose, t: number) {
     const y = side ? 1 : -2 + Math.round(3 * d * Math.cos(stroke))
     p.stamp(x - 2, y - 2, ['.kkk.', 'kffsk', 'ksssk', 'ciicc'], C)
     if (side) break
+  }
+  p.ctx.restore()
+  if (submerge) {
+    const rise = Math.round(8 * Math.sin(Math.PI * submerge))
+    for (const d of [-1, 1]) {
+      const x = d * Math.round(4 + 8 * submerge)
+      p.stamp(x - 1, -rise, ['.i.', 'iwc', '.c.'], C)
+    }
   }
   p.stamp(
     -10,

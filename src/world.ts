@@ -97,6 +97,9 @@ export const ladderX = ladder[0].x
 export const climbRoutes = [ladder, vineRoute]
 export const poolRocks = [at(9, 18), at(12, 20), at(15, 21)]
 export const rings = [at(6, 19), at(10, 21), at(14, 17)]
+export function swimRingAt(p: Point) {
+  return rings.find((ring) => Math.hypot(p.x - ring.x, p.y - ring.y) < 12)
+}
 export function cliffRoute(x: number, y: number) {
   if (y < 272 || y > 320) return
   if (x === ladderX) return 'ladder'
@@ -104,15 +107,14 @@ export function cliffRoute(x: number, y: number) {
   if (y === right.y ? x >= left.x && x <= right.x : x === (y < right.y ? left.x : right.x))
     return 'vine'
 }
+export function climbAt(p: Point) {
+  if (p.x >= 0 || p.y <= 261 || p.y >= 331) return
+  const row = Math.max(272, Math.min(320, Math.round(p.y / tile) * tile))
+  return cliffRoute(Math.round(p.x / tile) * tile, row)
+}
 export function outdoorActivity(p: Point) {
   if (p.y >= 248 && p.y < 360 && p.x >= 56 && p.x < 264) return 'swim'
-  if (
-    p.x < 0 &&
-    p.y > 261 &&
-    p.y < 331 &&
-    cliffRoute(Math.round(p.x / tile) * tile, Math.max(272, Math.min(320, Math.round(p.y / tile) * tile)))
-  )
-    return 'climb'
+  if (climbAt(p)) return 'climb'
 }
 export const surfaces = ['water', 'mud', 'ice', 'reeds'] as const
 export function terrain(p: Point) {

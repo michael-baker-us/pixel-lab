@@ -1,4 +1,5 @@
-import { swimRing } from './art/outdoors.ts'
+import { checkDuration } from './swimming.ts'
+import { staminaWheel, swimRing, ringCheck } from './art/outdoors.ts'
 import { extras, prop } from './art/practice.ts'
 import { protectionFrames, spawnPoints } from './adventure.ts'
 import { actionFrames, type Walker } from './movement.ts'
@@ -10,7 +11,16 @@ import type Phaser from 'phaser'
 import { ground, ripple } from './art/ground.ts'
 import { setPalette } from './art/palette.ts'
 import { Art } from './art/pixel.ts'
-import { rings, outdoorActivity, terrain, halfHeight, halfWidth, mapHeight, mapTop } from './world.ts'
+import {
+  rings,
+  climbAt,
+  outdoorActivity,
+  terrain,
+  halfHeight,
+  halfWidth,
+  mapHeight,
+  mapTop,
+} from './world.ts'
 
 const clamp = (x: number, range: number) => Math.max(-range, Math.min(range, x))
 
@@ -38,12 +48,10 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       0,
       -mapTop - halfHeight,
     )
-    for (const ring of rings)
-      ctx.drawImage(
-        swimRing(adventure.practice.collected.has(ring), 0).canvas,
-        halfWidth + ring.x - 12,
-        ring.y - mapTop - 12,
-      )
+    for (const ring of rings) {
+      if (adventure.practice.swim.collected.has(ring)) continue
+      ctx.drawImage(swimRing(false, 0).canvas, halfWidth + ring.x - 12, ring.y - mapTop - 12)
+    }
     const tuft = grass(false).canvas
     for (const patch of adventure.patches)
       ctx.drawImage(tuft, halfWidth + patch.x - 5, patch.y - mapTop - 10)
@@ -74,7 +82,11 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   const floats = [false, true].map((done) =>
     [0, 1].map((i) => texture('ring' + done + i, () => swimRing(done, i))),
   )
-  const markers = rings.map((r) => scene.add.image(r.x, r.y - 2, floats[0][0]).setDepth(r.y - 10))
+  const check = texture('ring-check', ringCheck)
+  const markers = rings.map((r) => ({
+    ring: scene.add.image(r.x, r.y - 2, floats[0][0]).setDepth(r.y - 10),
+    tick: scene.add.image(r.x, r.y, check).setDepth(490).setVisible(false),
+  }))
   const blades = [texture('tuft', () => grass(false)), texture('stubble', () => grass(true))]
   const tufts = adventure.patches.map((p) => scene.add.image(p.x, p.y - 4, blades[0]).setDepth(p.y - 2))
   const objects = adventure.practice.props.map((_, i) => {
@@ -182,7 +194,16 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     camera.setScroll(cx - w / 2, cy - h / 2)
     const swing = adventure.swing
     const surface = outdoorActivity(pos) ?? terrain(pos)
+    const falling = action?.kind === 'fall'
+    const rescue = action?.kind === 'rescue'
+    const onVines = climbAt(pos) === 'vine'
+    const recovering = !falling && !onVines && surface === 'grass' && player.stamina < 1
+    const meter = surface === 'swim' || onVines || falling || recovering ? Math.ceil(player.stamina * 100) : -1
+    const pulse = meter >= 0 && meter <= 25 && Math.floor(t * 6) % 2 === 1
     const key = [
+      meter,
+      recovering,
+      pulse,
       surface,
       surface === 'swim' ? Math.floor(t * 10) : 0,
       surface === 'climb' ? x + ',' + y : '',
@@ -201,7 +222,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     if (key !== lastPose) {
       art.ctx.clearRect(-48, -60, 96, 96)
       art.ctx.save()
-      if (action && !recoil) {
+      if (action && !recoil && !falling && !rescue) {
         art.oval(0, 0, 7, 2, C.d)
         const progress = action.frame / actionFrames[action.kind]
         if (action.kind === 'jump') {
@@ -214,9 +235,13 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
           art.ctx.translate(0, 11)
         }
       }
-      if (recoil) flinch(art, traveler.facing, action.frame)
+      if (falling) {
+        art.oval(0, Math.round(action.to.y - pos.y), 6, 2, C.d)
+        flinch(art, 'south', action.frame, true)
+      } else if (recoil) flinch(art, traveler.facing, action.frame)
       else if (surface === 'climb') climbing(art, x, y)
-      else if (surface === 'swim') swimming(art, traveler, t)
+      else if (surface === 'swim')
+        swimming(art, traveler, t, rescue ? action.frame / actionFrames.rescue : 0)
       else ranger(art, traveler, swing, adventure.guarding > 0, lab.tuning.reach, !action)
       if (!action && surface === 'water') {
         art.stamp(-8, -2, ['...cccc.....ccc..', 'cc.....ccccc...cc', '...ii.......ii...'], C)
@@ -236,6 +261,12 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
         )
       }
       art.ctx.restore()
+      if (meter >= 0) {
+        art.ctx.save()
+        art.ctx.translate(15, -17)
+        staminaWheel(art, meter, recovering, pulse)
+        art.ctx.restore()
+      }
       lastPose = key
     }
     sprite.setPosition(x, y - 12).setDepth(y + 0.5)
@@ -290,9 +321,17 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       extras(fx, adventure, player, t)
     }
     const frame = Math.floor(t * 2)
-    markers.forEach((marker, i) => {
-      const key = floats[Number(lab.collected.has(rings[i]))][(frame + i) % 2]
-      if (marker.texture.key !== key) marker.setTexture(key)
+    markers.forEach(({ ring, tick }, i) => {
+      const remaining = lab.swim.collected.get(rings[i])
+      ring.setVisible(remaining !== 0)
+      tick.setVisible(!!remaining)
+      if (remaining === 0) return
+      const key = floats[Number(remaining !== undefined)][(frame + i) % 2]
+      if (ring.texture.key !== key) ring.setTexture(key)
+      if (remaining) {
+        const progress = 1 - remaining / checkDuration
+        tick.setY(rings[i].y - 24 - Math.round(8 * progress))
+      }
     })
     if (frame !== lastFrame) {
       water.forEach((image, i) => image.setTexture(waves[(frame + i) % 2]))

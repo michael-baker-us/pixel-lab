@@ -59,7 +59,7 @@ function start(game: Phaser.Scene) {
   }
   strike.onlostpointercapture = () => adventure.release('touch')
   icons()
-  const player = new Walker(game)
+  const player = new Walker(game, field.swim)
   const menu = get<HTMLDialogElement>('menu')
   const zoom = get<HTMLSelectElement>('zoom')
   const controls = get<HTMLSelectElement>('controls')
@@ -255,6 +255,7 @@ function start(game: Phaser.Scene) {
     }
     if (keys[e.code]) {
       e.preventDefault()
+      enableEffects()
       player.press(e.code, keys[e.code])
     }
     if (e.code === 'KeyB' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') runButtons.add(e.code)
@@ -294,6 +295,7 @@ function start(game: Phaser.Scene) {
   for (const surface of [canvas, pad]) {
     surface.onpointerdown = (e) => {
       if (pointer !== undefined || e.button !== 0) return
+      enableEffects()
       pointer = e.pointerId
       surface.setPointerCapture(pointer)
       const box = surface.getBoundingClientRect()
@@ -329,14 +331,18 @@ function start(game: Phaser.Scene) {
     if (!menu.open) {
       time += dt
       player.speed = field.tuning.speed
-      player.advance(dt, always.checked || runButtons.size > 0, field.solid)
-      const busy = !!outdoorActivity(player.position)
+      const finished = player.advance(dt, always.checked || runButtons.size > 0, field.solid)
+      const busy = !!outdoorActivity(player.position) || player.action?.kind === 'fall'
       strike.toggleAttribute('disabled', busy)
       get('roll').toggleAttribute('disabled', busy)
       field.dodging = player.action?.kind === 'roll' || player.action?.kind === 'jump'
       if (adventure.health > 0) {
         const push = adventure.advance(dt, player.position, player.facing, player.aim)
         if (push) player.knockback(push, field.solid)
+        else if ((finished === 'fall' || finished === 'rescue') && adventure.hurt(player.position, 0.5)) {
+          // Play the hit animation without pushing the traveler off the landing.
+          player.knockback({ x: 0, y: 0 }, field.solid)
+        }
       }
       // Finish the last flinch before resetting, even if the shove crossed an area boundary.
       if (adventure.health === 0 && !player.action) {
@@ -358,7 +364,12 @@ function start(game: Phaser.Scene) {
     const active = zone >= 4 || field.held || field.remaining > 0
     drill.hidden = !active
     if (active) {
-      const status = field.status(player.position)
+      let status = field.status(player.position)
+      if (player.action?.kind === 'rescue') status = 'Out of stamina! · Back to shore'
+      else if (player.winded && zone === 12) status = 'Recovering · Wait to swim'
+      else if (player.action?.kind === 'fall') status = 'Out of stamina!'
+      else if (player.winded && zone === 11 && !outdoorActivity(player.position))
+        status = 'Recovering · Wait to grip vines'
       readout.hidden = !status
       if (readout.textContent !== status) readout.textContent = status
       use.hidden = !field.held && ![6, 7, 9, 10].includes(zone)

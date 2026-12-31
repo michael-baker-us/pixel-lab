@@ -1,14 +1,18 @@
+import { SwimRings } from './swimming.ts'
 import type Phaser from 'phaser'
 import { Direction, GridEngineHeadless, PhaserTilemap } from 'grid-engine'
 import {
   canStand,
+  climbAt,
   climbRoutes,
+  vineRoute,
   directions,
   openGround,
   outdoorActivity,
   terrain,
   ledge,
   spawn,
+  stations,
   tile,
   halfWidth,
   halfHeight,
@@ -18,7 +22,7 @@ import {
 } from './world.ts'
 
 export type Mode = 'four' | 'free' | 'grid'
-export const actionFrames = { roll: 15, jump: 23, recoil: 16 }
+export const actionFrames = { roll: 15, jump: 23, recoil: 16, fall: 22, rescue: 30 }
 export const walkTime = 16 / 60,
   runTime = 8 / 60
 // Grid Engine floors each update to thousandths of a tile. Round the per-tick
@@ -95,6 +99,10 @@ export class Walker {
   stride = 0
   destination?: Point
   speed = 1
+  stamina = 1
+  winded = false
+  readonly swim: SwimRings
+  private shore: Point = stations[12]
   action?: { kind: keyof typeof actionFrames; frame: number; from: Point; to: Point; travelFrames?: number }
   private queuedAction?: 'jump' | 'roll'
   private cooldown = 0
@@ -109,7 +117,8 @@ export class Walker {
   private boots: Phaser.Physics.Arcade.Body
   private blockers: Phaser.Physics.Arcade.StaticBody[] = []
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, swim = new SwimRings()) {
+    this.swim = swim
     const { map, layer } = collisionMap(scene)
     // Drive Grid Engine from the same clock as Arcade so opening a panel freezes both.
     this.grid.create(new PhaserTilemap(map), {
@@ -117,6 +126,7 @@ export class Walker {
       isTileBlocking: ({ x, y }) => {
         if (map.getTileAt(x, y)?.collides !== false) return true
         const p = toWorld({ x, y })
+        if (this.winded && (climbAt(p) === 'vine' || outdoorActivity(p) === 'swim')) return true
         return !canStand(p.x, p.y, this.actors)
       },
     })
@@ -151,6 +161,10 @@ export class Walker {
   reset(point: Point = spawn, facing: Facing = 'south') {
     this.clear()
     this.cooldown = this.slide = 0
+    this.stamina = 1
+    this.winded = false
+    this.shore = stations[12]
+    this.swim.collected.clear()
     this.action = undefined
     this.position = { x: point.x, y: point.y }
     this.facing = facing
@@ -237,20 +251,77 @@ export class Walker {
     this.pending = undefined
     return true
   }
+
+  private spendStamina(from: Point, distance: number) {
+    const swimming = outdoorActivity(this.position) === 'swim'
+    if (swimming) {
+      // Remember a dry, grid-aligned landing even if the movement mode changes mid-swim.
+      if (outdoorActivity(from) !== 'swim') this.shore = toWorld(toTile(from))
+      // Contact on the last stroke saves the swimmer before exhaustion.
+      if (this.swim.collect(this.position)) {
+        this.stamina = 1
+        return
+      }
+    } else {
+      if (this.swim.collected.size) this.swim.collected.clear()
+      if (climbAt(this.position) !== 'vine') return
+    }
+
+    const climbing = this.position.y < from.y ? 0.007 : this.position.y > from.y ? 0.002 : 0.005
+    const cost = swimming ? 1 / (25 * tile) : climbing
+    this.stamina = Math.max(0, this.stamina - distance * cost * (this.running ? 1.2 : 1))
+    if (this.stamina > 1e-8) return
+    this.stamina = 0
+    this.winded = true
+    this.queuedAction = undefined
+    this.sync()
+    if (swimming) {
+      this.action = { kind: 'rescue', frame: 0, from: this.position, to: this.shore }
+      return
+    }
+    const { x, y } = this.position
+    const to = { x: this.mode === 'grid' ? Math.round(x / tile) * tile : x, y: vineRoute[0].y }
+    const travelFrames = Math.ceil(2 * Math.sqrt(to.y - y))
+    this.action = { kind: 'fall', frame: 0, from: this.position, to, travelFrames }
+    this.facing = 'south'
+    this.aim = directions.south
+  }
+
   private motionTick() {
     const a = this.action!
     const u = Math.min(1, ++a.frame / (a.travelFrames ?? actionFrames[a.kind]))
-    const k = a.kind === 'roll' ? 1 - (1 - u) ** 2 : u
-    this.position = { x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k }
-    if (a.frame >= actionFrames[a.kind]) {
+    if (a.kind === 'rescue') {
+      // Play the splash in place. Crossing the pond would collect rings along the way.
+      if (u >= 1) {
+        this.position = a.to
+        this.swim.collected.clear()
+      }
+    } else {
+      const k = a.kind === 'fall' ? u * u : a.kind === 'roll' ? 1 - (1 - u) ** 2 : u
+      this.position = { x: a.from.x + (a.to.x - a.from.x) * k, y: a.from.y + (a.to.y - a.from.y) * k }
+    }
+    if (a.kind === 'fall' ? u === 1 : a.frame >= actionFrames[a.kind]) {
       this.action = undefined
       this.cooldown = a.kind === 'recoil' ? 0 : 9
       this.sync()
+      return a.kind
     }
   }
   advance(seconds: number, run: boolean, actors: Occupant[]) {
     this.actors = actors
     const surface = outdoorActivity(this.position) ?? terrain(this.position)
+    if (
+      this.stamina < 1 &&
+      surface !== 'swim' &&
+      climbAt(this.position) !== 'vine' &&
+      this.action?.kind !== 'fall'
+    ) {
+      this.stamina += seconds / 1.25
+      if (this.stamina >= 1 - 1e-8) {
+        this.stamina = 1
+        this.winded = false
+      }
+    }
     const factor = {
       climb: 0.8,
       swim: 0.72,
@@ -270,7 +341,8 @@ export class Walker {
         this.maneuver(request, actors)
       }
       if (this.action) {
-        this.motionTick()
+        const finished = this.motionTick()
+        if (finished) return finished
         continue
       }
       if (this.cooldown > 0) this.cooldown--
@@ -280,6 +352,8 @@ export class Walker {
       const moved = Math.hypot(old.x - this.position.x, old.y - this.position.y)
       this.moving = moved > 1e-8
       if (this.moving) {
+        this.spendStamina(old, moved)
+        if (this.action) break
         this.stride = this.distance / 4
         this.distance = (this.distance + moved) % (tile * 2)
       } else this.running = false
@@ -338,6 +412,7 @@ export class Walker {
         .map((path) => bottom ? path[0] : path.at(-1)!)
         .find((p) => Math.abs(p.x - x) <= 11)
       if (!entry) return false
+      if (this.winded && vineRoute.includes(entry)) return true
       x = approach(x, entry.x, speed * 1.5)
       y = approach(y, x === entry.x ? (bottom ? 320 : 272) : (bottom ? 331 : 261), speed)
     }
@@ -392,6 +467,9 @@ export class Walker {
         index++
       }
     }
-    this.position = { x: this.boots.x + 4, y: this.boots.y + 3 }
+    const next = { x: this.boots.x + 4, y: this.boots.y + 3 }
+    if (this.winded && outdoorActivity(next) === 'swim') {
+      this.boots.reset(this.position.x - 4, this.position.y - 3)
+    } else this.position = next
   }
 }

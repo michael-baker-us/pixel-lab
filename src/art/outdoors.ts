@@ -253,21 +253,46 @@ export function swimRing(collected: boolean, frame: number) {
   }
   art.oval(0, -1, 4, 2, C.n)
   art.oval(0, 0, 3, 1, C.m)
-  if (collected)
-    art.stamp(
-      -5,
-      -7,
-      [
-        '........kkk',
-        '.......kwk.',
-        '......kwk..',
-        'kk...kwk...',
-        'kwk.kwk....',
-        '.kwkwk.....',
-        '..kwk......',
-        '...k.......',
-      ],
-      C,
-    )
   return art
+}
+
+export function ringCheck() {
+  const art = new Art(12, 8)
+  art.stamp(
+    0,
+    0,
+    [
+      '........kkk',
+      '.......kwk.',
+      '......kwk..',
+      'kk...kwk...',
+      'kwk.kwk....',
+      '.kwkwk.....',
+      '..kwk......',
+      '...k.......',
+    ],
+    C,
+  )
+  return art
+}
+
+// Build the ring with whole pixels so the moving edge stays crisp at every zoom.
+export function staminaWheel(p: Art, percent: number, recovering: boolean, pulse: boolean) {
+  const low = !recovering && percent <= 25
+  const core = low ? (pulse ? C.o : C.a) : C.v
+  const highlight = low ? C.y : C.p
+  const track = recovering ? C.g : low ? (pulse ? C.a : C.r) : C.n
+  for (let y = -5; y <= 5; y++) {
+    for (let x = -5; x <= 5; x++) {
+      const r = x * x + y * y
+      if (r < 5 || r > 30) continue
+      if (r < 9 || r > 20) {
+        p.rect(x, y, 1, 1, C.k)
+        continue
+      }
+      const angle = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1
+      const color = r > 16 ? highlight : core
+      p.rect(x, y, 1, 1, angle * 100 < percent ? color : track)
+    }
+  }
 }

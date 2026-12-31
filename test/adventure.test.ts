@@ -95,6 +95,23 @@ test('each swing hits once and keeps the direction captured at the beginning', (
   assert.equal(a.swing, undefined)
 })
 
+test('half-heart hits trigger hurt effects once, respect invincibility and can deplete health', () => {
+  const cues: Cue[] = []
+  const a = new Adventure((cue) => cues.push(cue))
+  const shore = stations[12]
+  a.practice.tuning.invincible = true
+  assert.equal(a.hurt(shore, 0.5), false)
+  assert.equal(a.health, 3)
+  a.practice.tuning.invincible = false
+  for (let hit = 1; hit <= 6; hit++) {
+    assert.equal(a.hurt(shore, 0.5), true)
+    assert.equal(a.hurt(shore, 0.5), false)
+    assert.equal(a.health, 3 - hit / 2)
+    play(a, 80, 'east', shore)
+  }
+  assert.deepEqual(cues, Array(6).fill('hurt'))
+})
+
 test('spawn is safe while idle, damage has a cooldown, and amber heals', () => {
   const a = new Adventure()
   for (const { x, y } of a.enemies)
@@ -314,16 +331,25 @@ test('the arena supports multiple enemy types and quantities', () => {
   assert.ok(a.enemies.every((e) => e.swift))
 })
 
-test('swim rings count once each and resetting the pool restores them', () => {
-  const a = new Adventure()
+test('the ring check expires without allowing another pickup until reset', () => {
+  const cues: Cue[] = []
+  const a = new Adventure((cue) => cues.push(cue))
+  const swim = a.practice.swim
+  assert.equal(swim.collect(rings[0]), true)
   play(a, 10, 'east', rings[0])
-  assert.equal(a.practice.collected.size, 1)
-  for (const ring of rings) play(a, 1, 'east', ring)
+  assert.ok(swim.collected.get(rings[0]))
+  assert.equal(swim.collect(rings[0]), false)
+  play(a, 30, 'east', rings[0])
+  assert.equal(swim.collected.get(rings[0]), 0)
+  assert.equal(swim.collect(rings[0]), false)
+  for (const ring of rings) swim.collect(ring)
+  assert.deepEqual(cues, ['pickup', 'pickup', 'pickup'])
   assert.equal(a.practice.status(rings[2]), 'All rings collected!')
   a.reset(11)
-  assert.equal(a.practice.collected.size, 3)
+  assert.equal(swim.collected.size, 3)
   a.reset(12)
-  assert.equal(a.practice.collected.size, 0)
+  assert.equal(swim.collected.size, 0)
+  assert.equal(swim.collect(rings[0]), true)
 })
 
 test('the sword is stowed on a climb and in deep water, then works on land', () => {

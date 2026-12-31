@@ -63,24 +63,23 @@ export function icons() {
 
 export function hearts(health: number) {
   const art = new Art(35, 10)
+  const rows = [
+    '.kkk...kkk.',
+    'kaaakkkaaak',
+    'kawwaaaaaak',
+    'kawaaaaaaak',
+    'kaaaaaaaark',
+    '.kaaaaaark.',
+    '..kaaaark..',
+    '...kaark...',
+    '....krk....',
+    '.....k.....',
+  ]
+  const empty = { ...C, a: C.q, r: C.h, w: C.j }
   for (let i = 0; i < 3; i++) {
-    art.stamp(
-      i * 12,
-      0,
-      [
-        '.kkk...kkk.',
-        'kaaakkkaaak',
-        'kawwaaaaaak',
-        'kawaaaaaaak',
-        'kaaaaaaaark',
-        '.kaaaaaark.',
-        '..kaaaark..',
-        '...kaark...',
-        '....krk....',
-        '.....k.....',
-      ],
-      i < health ? C : { ...C, a: C.q, r: C.h, w: C.j },
-    )
+    const fill = health - i
+    art.stamp(i * 12, 0, rows, fill >= 1 ? C : empty)
+    if (fill === 0.5) art.stamp(i * 12, 0, rows.map((row) => row.slice(0, 6)), C)
   }
   const el = document.getElementById('hearts')!
   el.replaceChildren(art.canvas)
