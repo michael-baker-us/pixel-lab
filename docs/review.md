@@ -1,5 +1,7 @@
 # Pixel Lab review
 
+This is a historical snapshot of the performance work in `51466f2`. See [current testing instructions](development.md#verify) to measure the current build.
+
 ## Findings and fixes
 
 - **Uneven walking.** Rounded 60 Hz timestamps could leave the traveler still for one frame and move two pixels on the next. The movement clock now allows a quarter-millisecond tolerance and carries the remainder forward. A regression test checks each step in Free walk, Four-way and Grid walk.

@@ -1,41 +1,39 @@
 # Repository Guidelines
 
-## Project Structure
+## Project structure
 
-Pixel Lab uses Phaser 4 and TypeScript. `src/main.ts` runs the game loop.
+Pixel Lab is a Phaser 4 and TypeScript browser sandbox. `src/main.ts` connects the simulation, renderer and UI.
 
-- Define stations, terrain and collision cells in `src/world/map.ts`. Use `at(column, row)` to convert 16-pixel tiles to world coordinates. Keep drills in `src/world/`.
-- Put player movement in `src/movement/` and combat in `src/combat/`. Share sword timing and angles through `src/combat/sword.ts`.
-- Draw pixel art in `src/art/`. Keep Phaser textures, camera and sprite updates in `src/render/`. Generate effects in `src/audio/sounds.ts`.
-- Edit markup in `index.html`, controls and panels in `src/ui/`, and styles in `src/styles/`. Register new stylesheets in `src/styles/index.css`.
-- Store documentation screenshots and GIFs in `docs/`.
+- Define stations, terrain and collision cells in `src/world/map.ts`. Use `at(column, row)` for 16-pixel tile coordinates. Preserve station IDs and shortcuts when rearranging `src/ui/menu.ts`.
+- Keep movement in `src/movement/` and combat in `src/combat/`. Rendering and hit detection share `src/combat/sword.ts`.
+- Draw sprites in `src/art/`, manage Phaser textures and the camera in `src/render/`, and synthesize effects in `src/audio/`.
+- Edit markup in `index.html`, controls in `src/ui/` and styles in `src/styles/`. Store guides and screenshots in `docs/`.
 
-## Build, Test, and Development Commands
+## Development and checks
 
-Use Node.js 22.13 or newer. Run `npm ci` and `npx playwright install chromium webkit`.
+Use Node 22.13+ on the 22.x line. Run `npm ci` and `npx playwright install chromium webkit`.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start Vite locally. |
+| `npm run dev` | Start Vite. |
 | `npm run typecheck` | Check strict TypeScript. |
 | `npm test` | Run both Vitest projects. |
-| `npm run build` | Type-check and bundle the offline game into `dist/index.html`. |
-| `npm run smoke` | Check offline desktop Chromium and mobile WebKit. |
-| `npm run coverage` | Enforce coverage and write `test-results/coverage/index.html`. |
-| `npm run verify` | Build, check coverage and run offline smoke tests. |
-| `npm run bench` | Benchmark five scenes. |
-| `npm run preview` | Serve the production build locally. |
+| `npm run build` | Validate notices and build portable HTML. |
+| `npm run verify` | Build, enforce coverage and smoke-test offline. |
+| `npm run package` | Verify and check a local release archive. |
 
-## Coding Style and Naming
+## Style and testing
 
-Use two spaces, single quotes and no trailing semicolons. Use lowercase filenames, camelCase for functions and variables, and PascalCase for types and classes. Include `.ts` in relative imports and mark type-only imports with `type`. No configured formatter or linter.
+Use two spaces, single quotes, no trailing semicolons, lowercase filenames, camelCase values and PascalCase types. Use explicit `.ts` imports and type-only imports. No linter or formatter is configured.
 
-## Testing Guidelines
+Name tests `*.test.ts`. Vitest runs `test/unit/` in Node and `test/browser/` in Chromium. Reuse `test/support/` fixtures. Filter with `npm test -- riding`. Exercise Free walk, Grid walk and Four-way for movement changes.
 
-Name suites `*.test.ts`. Vitest runs `test/unit/` in Node and `test/browser/` in Chromium. Use `test/support/game.ts` for interface tests and `test/support/walker.ts` for movement tests. Filter suites with `npm test -- riding`. Keep tests independent of execution order.
+Run `npm run verify` before submitting. Every source TypeScript file must reach 100% line, statement, branch and function coverage. Inspect desktop and mobile screenshots in `test-results/` for visual changes.
 
-Cover movement changes in Free walk, Four-way, and Grid walk. Run `npm run verify` before submitting changes. Each `src/**/*.ts` file must reach 100% statement, branch, function and line coverage. Inspect desktop and mobile screenshots in `test-results/` for interface or rendering changes.
+## Security and distribution
 
-## Commits and Pull Requests
+Keep gameplay offline and credentials out of browser code. Follow [SECURITY.md](SECURITY.md). Review licenses and run `npm run notices` after dependency changes. Follow [release instructions](docs/releasing.md) for packaging.
 
-Use short, imperative commit subjects. Use `feat:` for features or plain subjects for refactors. Describe the behavior change, list checks run, link relevant issues, and include screenshots or a GIF for visual changes.
+## Commits and pull requests
+
+Use short imperative subjects, optionally prefixed with `feat:` for features. Describe the behavior change, link related issues, list checks and attach screenshots or a GIF for visual changes.

@@ -16,13 +16,19 @@ Open **Lab** (**L**) and turn on **Hitboxes** to see exactly where the sword rea
 
 ## Run locally
 
-Use Node.js 22.13 or newer.
+Use Node.js 22.13+ on the 22.x line and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-For offline play, run `npm run build` and open `dist/index.html` in your browser.
+For [offline play](docs/offline.md), run `npm run build` and open `dist/index.html` in your browser.
 
 [Area shortcuts](docs/guide.md#practice-areas) · [Movement modes](docs/guide.md#comparing-movement) · [Source layout](docs/development.md#source-layout) · [Testing](docs/development.md#verify)
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Security and privacy](SECURITY.md) · [Packaging](docs/releasing.md) · [Changelog](CHANGELOG.md)
+
+Pixel Lab is [MIT licensed](LICENSE). Bundled code and Jersey 10 retain their [own licenses](THIRD_PARTY_NOTICES.md).

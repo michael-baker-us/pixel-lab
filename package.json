@@ -1,6 +1,28 @@
 {
   "name": "pixel-lab",
   "version": "0.1.0",
+  "description": "A top-down 2D pixel-art sandbox for testing game mechanics.",
+  "license": "MIT",
+  "repository": "github:michael-baker-us/pixel-lab",
+  "homepage": "https://michael-baker-us.github.io/pixel-lab/",
+  "files": [
+    "dist/index.html",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/",
+    "AGENTS.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "src/",
+    "scripts/",
+    "test/",
+    "index.html",
+    "*.config.ts",
+    "tsconfig.json",
+    ".github/workflows/pages.yml"
+  ],
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +34,11 @@
     "smoke": "node --experimental-strip-types scripts/smoke.ts",
     "coverage": "vitest run --coverage",
     "verify": "npm run build && npm run coverage && npm run smoke",
-    "bench": "node --experimental-strip-types scripts/bench.ts"
+    "bench": "node --experimental-strip-types scripts/bench.ts",
+    "notices": "node --experimental-strip-types scripts/notices.ts --write",
+    "notices:check": "node --experimental-strip-types scripts/notices.ts --check",
+    "package": "npm run verify && node --experimental-strip-types scripts/package.ts",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^6.0.1",

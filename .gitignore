@@ -5,3 +5,13 @@ test-results/
 
 .vitest-attachments/
 test/**/__screenshots__/
+
+# Local configuration and release output
+.env
+.env.*
+!.env.example
+.npmrc
+*.local
+*.log
+releases/
+.github/modernize/.runtime/
