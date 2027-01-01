@@ -103,6 +103,17 @@ body.mono {
   --button: #46613b;
 }
 
+body.night {
+  --ink: #141831;
+  --paper: #d6e6ff;
+  --pad: #374974;
+  --button: #374974;
+}
+body.night.mono {
+  --paper: #94bde4;
+  --ink: #0c122b;
+}
+
 [hidden] {
   display: none !important;
 }

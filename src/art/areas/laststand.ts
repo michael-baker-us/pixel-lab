@@ -3,7 +3,7 @@ import { northYards } from '../../world/map.ts'
 import { ranger } from '../traveler/body.ts'
 import { travelerPose } from '../../world/residents.ts'
 import { Art, random } from '../pixel.ts'
-import { C } from '../palette.ts'
+import { C, isNight } from '../palette.ts'
 
 // A broken gold ring and a pair of ember banners mark the north court.
 export function court(p: Art) {
@@ -148,10 +148,19 @@ export function warning(p: Art, trial: Trial) {
 export function battlefield(islands = false) {
   const p = new Art(256, 108)
   const rand = random(128)
-  const sky = [C.x, C.u, C.z, C.a, C.o, C.y, C.f]
+  const sky = isNight ? [C.k, C.d, C.n, C.m, C.q, C.j, C.i] : [C.x, C.u, C.z, C.a, C.o, C.y, C.f]
   sky.forEach((color, i) => p.rect(0, i * 8, 256, 9, color))
-  p.oval(133, 36, 18, 18, C.y)
-  p.oval(133, 36, 15, 15, C.w)
+  if (isNight) {
+    const stars = random(72)
+    for (let i = 0; i < 48; i++) p.rect(stars() * 256, stars() * 28, 1, 1, C.i)
+    p.oval(133, 23, 14, 14, C.i)
+    p.oval(133, 23, 12, 12, C.w)
+    p.oval(128, 20, 3, 3, C.i)
+    p.oval(135, 29, 2, 2, C.i)
+  } else {
+    p.oval(133, 36, 18, 18, C.y)
+    p.oval(133, 36, 15, 15, C.w)
+  }
   for (let i = 0; i < 55; i++) {
     const y = Math.floor(rand() * 40)
     p.rect(rand() * 256, y, rand() * 26, 1, sky[Math.floor(y / 8) + 1])
@@ -262,7 +271,7 @@ export function challenger() {
   p.line(6, -6, 19, -22, C.w)
   p.line(5, -12, 12, -6, C.k, 3)
   p.line(6, -11, 13, -5, C.y)
-  p.stamp(5, -9, ['.kkk.', 'ktttk', 'kfftk', '.kkk.'], C)
+  p.stamp(5, -9, ['.kkk.', 'ktttk', 'kFFtk', '.kkk.'], C)
   return p.canvas
 }
 

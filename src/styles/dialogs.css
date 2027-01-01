@@ -42,6 +42,15 @@ label {
   padding: 10px 0;
   border-bottom: 2px solid var(--ink);
 }
+#options kbd {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (pointer: coarse) {
+  #options kbd {
+    display: none;
+  }
+}
 select,
 #home {
   background: var(--ink);

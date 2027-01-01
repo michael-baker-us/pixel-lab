@@ -145,6 +145,7 @@ export function setupControls(options: Controls) {
       attack(e.code)
       return
     }
+    if (e.code === 'KeyZ') return areas.toggleNight()
     if (e.code === 'KeyV') return cycleMode()
     if (keys[e.code]) {
       e.preventDefault()

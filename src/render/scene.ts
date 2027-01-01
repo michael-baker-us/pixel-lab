@@ -8,11 +8,12 @@ import { extras, prop } from '../art/areas/practice.ts'
 import { protectionFrames, type Adventure } from '../combat/adventure.ts'
 import { spawnPoints } from '../combat/enemies.ts'
 import type { Walker } from '../movement/walker.ts'
-import { C, setPalette } from '../art/palette.ts'
+import { C, isNight, setPalette } from '../art/palette.ts'
 import type { Pose } from '../world/residents.ts'
 import { featherShadow, goldFeather, wind } from '../art/areas/glider.ts'
 import { grass, effects, wisp } from '../art/effects.ts'
 import type Phaser from 'phaser'
+import { fireflies } from '../art/scenery/night.ts'
 import { ground, ripple } from '../art/scenery/ground.ts'
 import { Art } from '../art/pixel.ts'
 import {
@@ -160,8 +161,8 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
   let windFrame = -1
   const hero = createTraveler(scene, adventure, texture)
 
-  function palette(mono: boolean) {
-    setPalette(mono)
+  function palette(mono: boolean, night: boolean) {
+    setPalette(mono, night)
     for (const [tex, draw] of redraw) {
       const source = draw().canvas
       if (source === tex.canvas) continue
@@ -270,6 +271,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
     const byLake = cy + h / 2 >= lake.shore
     sparks.setVisible(
       Boolean(
+        isNight ||
         byLake ||
         adventure.particles.length ||
         adventure.drops.length ||
@@ -283,6 +285,7 @@ export function createScene(scene: Phaser.Scene, canvas: HTMLCanvasElement, adve
       sparks.setPosition(camera.scrollX, camera.scrollY)
       fx.ctx.setTransform(1, 0, 0, 1, -camera.scrollX, -camera.scrollY)
       fx.ctx.clearRect(camera.scrollX, camera.scrollY, w, h)
+      if (isNight) fireflies(fx, camera.scrollX, camera.scrollY, t)
       if (byLake) lakeActivity(fx, player, t)
       effects(fx, adventure)
       extras(fx, adventure, player, t)

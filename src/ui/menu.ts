@@ -42,12 +42,16 @@ export function setupMenu(
   player.switchMode(startingMode(location.search), [])
   controls.value = player.mode
   controls.onchange = () => changeMode(controls.value as Mode)
-  palette.onchange = () => {
+  const night = get<HTMLInputElement>('night')
+  function updatePalette() {
     const mono = palette.value === 'mono'
-    scene.palette(mono)
+    scene.palette(mono, night.checked)
+    document.body.classList.toggle('night', night.checked)
     document.body.classList.toggle('mono', mono)
     refreshIcons()
   }
+  palette.onchange = updatePalette
+  night.onchange = updatePalette
   const chart = document.querySelector('.chart')!
   chart.append(scene.atlas)
   // Center markers within their courts even when the arrival point sits at the entrance.
@@ -137,5 +141,5 @@ export function setupMenu(
     for (const button of jumps)
       button.setAttribute('aria-current', Number(button.dataset.zone) === zone ? 'location' : 'false')
   }
-  return { menu, panel, cycleMode, highlight }
+  return { menu, panel, cycleMode, highlight, toggleNight: () => night.click() }
 }

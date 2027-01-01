@@ -81,6 +81,7 @@ Practice attacking, blocking and aiming before facing the Ember Wisp. If you los
 | Space, J, X or the touch sword button | Tap to slash. Hold for a golden flash, then release to spin. |
 | V or Settings → Movement | Cycle through Free walk, Grid walk and Four-way. |
 | Settings → Palette | Choose Pocket color or Four tones. |
+| Z or Settings → Night mode | Switch between day and night in either palette. The setting survives area resets and lasts until you reload. |
 | B or Shift | Hold to run on foot. Tap to gallop on horseback. |
 | Drag on the scene | Steer from the initial touch point. Pull farther to run or spend a spur. |
 | C or Roll / Brake | Dodge on foot or end a gallop early. |

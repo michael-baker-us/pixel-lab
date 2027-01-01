@@ -95,7 +95,7 @@ export function createTraveler(
         boot(art, -3, 0)
         boot(art, 3, 0)
         cloakAndHead(art, false, false, traveler.eyes !== 'open', false)
-        art.stamp(3, -8, ['.kkk.', 'keedk', 'kffsk', '.kkk.'], C)
+        art.stamp(3, -8, ['.kkk.', 'keedk', 'kFFSk', '.kkk.'], C)
       } else if (flight) {
         const size = 8 - Math.floor(altitude / 14)
         if (!overCliff(pos.x, pos.y)) art.oval(0, 0, size, 2, C.d)

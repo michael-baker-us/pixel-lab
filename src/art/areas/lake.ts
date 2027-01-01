@@ -3,6 +3,7 @@ import type { Walker } from '../../movement/walker.ts'
 import type { Fishing } from '../../world/fishing.ts'
 import { Art, random } from '../pixel.ts'
 import { C } from '../palette.ts'
+import { lantern } from '../scenery/night.ts'
 import { stone, flower } from '../scenery/grove.ts'
 import { sailboat, course } from './sailboat.ts'
 
@@ -49,6 +50,7 @@ function pier(p: Art, x: number) {
       for (const [r, c] of [[5, C.k], [4, C.f], [2, C.b]] as const) p.oval(x + side, y - 10, r, r / 2, c)
     }
   }
+  for (const side of [-24, 24]) lantern(p, x + side, 869)
   p.stamp(x - 5, 864, ['ww.......ww', '.ww.....ww.', '..ww...ww..', '...ww.ww...', '....www....'], C)
 }
 

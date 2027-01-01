@@ -60,11 +60,11 @@ export function ranger(p: Art, pose: Pose, s?: Swing, block = false, range = 25,
   p.ctx.translate(side ? lean : 0, step ? -1 : side ? 0 : back ? -lean : lean)
   cloakAndHead(p, side, back, !s && pose.eyes !== 'open', !!step)
   if (!s && pose.activity !== 'wave') {
-    p.stamp(side ? -3 : back ? 3 : -7, -8 + step, ['.kkk.', 'keedk', 'kffsk', 'kssk.', '.kkk.'], C)
+    p.stamp(side ? -3 : back ? 3 : -7, -8 + step, ['.kkk.', 'keedk', 'kFFSk', 'kSSk.', '.kkk.'], C)
   }
   if (!back) shield(p, side, back, !!action?.extension, block)
   if (pose.activity === 'wave' && !s && !back)
-    p.stamp(-9, -15, ['.kk.', 'kffk', 'kffk', '.kek', '.kek', '..kk'], C)
+    p.stamp(-9, -15, ['.kk.', 'kFFk', 'kFFk', '.kek', '.kek', '..kk'], C)
   p.ctx.restore()
   if (s && action && !behind) slash(p, action, s, range)
 }
@@ -82,8 +82,8 @@ export function flinch(p: Art, facing: Facing, frame: number, falling = false) {
   if (back) shield(p, side, back, true, false)
   p.stamp(-7, -12, [
     '.kk..kkkk..kk.',
-    'kffkkeeeekkffk',
-    'ksskeceeeekssk',
+    'kFFkkeeeekkFFk',
+    'kSSkeceeeekSSk',
     '.kkkeeeeeddkk.',
     '...khhyyhhk...',
     '..kdeeyyeedk..',
@@ -139,7 +139,7 @@ export function head(p: Art, side: boolean, back: boolean, blink: boolean) {
             '..kffffffffk..',
             '...kkkkkkkk...',
           ],
-    { ...C, b: C.o, t: C.y, h: C.h },
+    { ...C, b: C.o, t: C.y, f: C.F, s: C.S },
   )
   p.stamp(
     -7,
@@ -157,7 +157,7 @@ export function head(p: Art, side: boolean, back: boolean, blink: boolean) {
   )
   if (!back && blink)
     for (const x of side ? [3] : [-3, 2]) {
-      p.rect(x, -14, 1, 2, C.f)
+      p.rect(x, -14, 1, 2, C.F)
       p.rect(x, -13, 2, 1, C.k)
     }
 }

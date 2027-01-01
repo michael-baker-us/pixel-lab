@@ -7,6 +7,7 @@ import { annex } from './annex.ts'
 import { Art, random } from '../pixel.ts'
 import { C } from '../palette.ts'
 import { flower, foliage, stone } from './grove.ts'
+import { lantern } from './night.ts'
 import { fence } from './village.ts'
 import { halfWidth as W, halfHeight as H, lake, obstacles } from '../../world/map.ts'
 
@@ -252,6 +253,10 @@ export function ground() {
   for (const x of [-124, 124]) {
     for (let y = 117; y < 184; y += 17)
       p.stamp(x - 3, y, ['..ww..', '.wyyw.', 'wyyyyw', '.wyyw.', '..ww..'], C)
+  }
+  for (const x of [-25, 25]) {
+    lantern(p, x, 30)
+    lantern(p, x, 80)
   }
   return p
 }

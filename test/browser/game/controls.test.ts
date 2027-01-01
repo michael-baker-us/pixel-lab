@@ -1,4 +1,6 @@
 import { expect, test, vi } from 'vitest'
+import { C } from '../../../src/art/palette.ts'
+import { battlefield } from '../../../src/art/areas/laststand.ts'
 import { shortcuts, stations } from '../../../src/world/map.ts'
 import {
   game,
@@ -94,6 +96,46 @@ test('settings change the palette, zoom, input mode and persistent help', () => 
   press('KeyV')
   expect((get('controls') as HTMLSelectElement).value).not.toBe('grid')
   expect(text('modeName')).toBeTruthy()
+})
+
+test('night mode changes the art without interrupting a drill and works with either palette', () => {
+  const night = get('night') as HTMLInputElement
+  const daylight = pixels('water-0-0')
+  const sunset = battlefield().toDataURL()
+  expect(night.checked).toBe(false)
+  area(12)
+  key('ShiftLeft', true)
+  press('ArrowRight', 138)
+  key('ShiftLeft', false)
+  expect(text('readout')).toContain('1 / 3')
+  const camera = game.scene.getScenes(true)[0].cameras.main
+  const x = camera.scrollX
+  press('KeyZ')
+  expect(night.checked).toBe(true)
+  expect(camera.scrollX).toBe(x)
+  expect(text('readout')).toContain('1 / 3')
+  expect(pixels('water-0-0')).not.toBe(daylight)
+  expect(battlefield().toDataURL()).not.toBe(sunset)
+  press('KeyR')
+  area(0)
+  const lights = pixels('effects')
+  frames(50)
+  expect(pixels('effects')).not.toBe(lights)
+  get('settings').click()
+  press('KeyZ')
+  expect(night.checked).toBe(true)
+  change('palette', 'mono')
+  frames()
+  expect(new Set(Object.values(C)).size).toBe(4)
+  const moonlight = pixels('water-0-0')
+  night.click()
+  frames()
+  expect(document.body.classList.contains('night')).toBe(false)
+  expect(pixels('water-0-0')).not.toBe(moonlight)
+  expect((get('palette') as HTMLSelectElement).value).toBe('mono')
+  change('palette', 'color')
+  expect(pixels('water-0-0')).toBe(daylight)
+  press('KeyB')
 })
 
 test('lab applies and resets tuning, spawns enemies and draws hitboxes', () => {

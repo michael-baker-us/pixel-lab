@@ -201,7 +201,7 @@ export function horse(p: Art, facing: Facing, phase: number, rider?: Pose) {
     p.ctx.restore()
     if (side) {
       p.stamp(-3, -18, ['.kkkk..','kdddek.','kdddk..','.khhk..','.kbbkk.','.kbbbk.','.kyyyk.','..kkk..'], C)
-      p.stamp(1, -22, ['kkeek..','keeeekk','.kkffsk','...kkk.'], C)
+      p.stamp(1, -22, ['kkeek..','keeeekk','.kkFFSk','...kkk.'], C)
     } else for (const d of [-1, 1]) p.stamp(d * 7 - 2, -16, ['kkkk','kddk','kbbk','kyyk','kkkk'], C)
   }
   if (facing === 'south') {

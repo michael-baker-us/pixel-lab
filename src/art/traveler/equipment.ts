@@ -89,7 +89,7 @@ function blade(p: Art, angle: number, lit: boolean) {
     )
   }
   p.ctx.restore()
-  p.stamp(-2, -2, ['.kkk.', 'kffsk', 'kffsk', '.khk.'], C)
+  p.stamp(-2, -2, ['.kkk.', 'kFFSk', 'kFFSk', '.khk.'], C)
 }
 
 type Action = ReturnType<typeof swordPose>

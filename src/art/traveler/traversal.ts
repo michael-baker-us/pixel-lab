@@ -24,7 +24,7 @@ export function climbing(p: Art, x: number, y: number) {
     const handX = (d < 0 ? -9 : 4) + shift
     const handY = across ? -11 - Math.round(stretch / 2) : Math.max(-11 - stretch, 254 - y)
     p.stamp(handX - d, -12, ['.kk.', 'kcek', 'keek', 'keek', 'kddk', '.kk.'], C)
-    p.stamp(handX, handY - 1, ['.kk.', 'kffk', 'kfsk', 'kekk', '.kk.'], C)
+    p.stamp(handX, handY - 1, ['.kk.', 'kFFk', 'kFSk', 'kekk', '.kk.'], C)
   }
   p.ctx.translate(0, lift ? -1 : 0)
   cloakAndHead(p, false, true, false, lift)
@@ -62,7 +62,7 @@ export function swimming(p: Art, pose: Pose, t: number, submerge = 0) {
   for (const d of [-1, 1]) {
     const x = side ? Math.round(4 + Math.cos(stroke) * 6) : d * Math.round(9 + Math.sin(stroke) * 2)
     const y = side ? 1 : -2 + Math.round(3 * d * Math.cos(stroke))
-    p.stamp(x - 2, y - 2, ['.kkk.', 'kffsk', 'ksssk', 'ciicc'], C)
+    p.stamp(x - 2, y - 2, ['.kkk.', 'kFFSk', 'kSSSk', 'ciicc'], C)
     if (side) break
   }
   p.ctx.restore()
@@ -101,7 +101,7 @@ export function gliding(p: Art, pose: Pose, bank: number, frame: number, spread:
     p.line(8 * d, -16, 9 * d, top + 4, C.h)
     p.line(5 * d, -9, 8 * d, -15, C.k, 3)
     p.line(5 * d + 1, -9, 8 * d + 1, -15, C.e, 1)
-    p.stamp(8 * d - 1, -18, ['.kkk.', 'kffsk', 'ksssk', '.kkk.'], C)
+    p.stamp(8 * d - 1, -18, ['.kkk.', 'kFFSk', 'kSSSk', '.kkk.'], C)
     const tail = end + 6 + ((beat + d + 2) % 3)
     p.line(tip, end, tip + d * 3, tail, C.r, 2)
     p.line(tip, end, tip + d * 3, tail - 2, C.a)
